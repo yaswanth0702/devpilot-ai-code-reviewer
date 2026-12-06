@@ -13,6 +13,20 @@ Gemini, Claude, GPT and OpenAI-compatible services can power reviews. The offlin
 
 ---
 
+## Project highlights
+
+- Developed a single AI-powered code review agent using Gemini, autonomous tool calling and BM25-based retrieval to identify security vulnerabilities, logical errors and performance bottlenecks.
+- Automated GitHub pull request reviews and code fix generation using REST APIs, asynchronous job processing, concurrency control and human-approved fix workflows.
+- Achieved 90.9% defect detection recall and 83.3% F1 on the original 14-case Gemini benchmark; recorded 89 Python and 8 Java passing tests.
+
+**Runtime architecture:** one LLM review agent with deterministic verification, not a multi-agent system.
+
+### Planned benchmark expansion (Gemini)
+
+The next evaluation milestone is 1,000 distinct code review scenarios across Python, Java, JavaScript, TypeScript, Go and SQL, with 700 seeded-defect cases and 300 clean cases. The proposed runner will support bounded parallel execution, retries and checkpointing, and report precision, recall, F1, category accuracy, false-positive rate, latency and token usage.
+
+**Status:** planned; the expanded dataset and parallel runner are not yet implemented or evaluated. The recorded 14-case benchmark below remains the verified baseline.
+
 ## Architecture
 
 The Python agent turns source changes into a diff, reads relevant files, searches for context, and returns line-level findings. Its verifier checks the location, confidence and duplication of those findings. The browser, CLI and GitHub workflow share this review logic. The optional Java gateway handles signed webhooks, queueing and retries.
@@ -221,9 +235,9 @@ Recorded output: [docs/e2e-demo-output.txt](docs/e2e-demo-output.txt).
 
 ## Results
 
-### Agent contributions and verification
+### Development contributions and verification
 
-| Agent | Responsibility | Delivered and checked |
+| Development agent | Responsibility | Delivered and checked |
 |---|---|---|
 | 1. Architecture | Review and approval design, new repository setup | Documented the approval boundaries and implemented a signed GitHub webhook that offers a setup PR. Tests cover an empty repository, first push, duplicate deliveries and installation-token scope. |
 | 2. Browser development | File upload, review chat and patch approval | Built the browser workspace, added contextual follow-up questions and a working offline example. Verified decline, approval and download in Chromium, including UTF-8 files with a byte order mark and Windows line endings. |
@@ -374,6 +388,7 @@ docker-compose.yml
 - [x] GitHub Action: PR reviews, direct-push commit comments, code-only filtering
 - [x] Paste code or check a single file, with a suggested fix shown as a diff
 - [x] Gemini support (OpenAI-compatible endpoint, thought signatures), rate-limit-aware retries
+- [ ] Expand Gemini benchmark to 1,000 distinct scenarios and implement parallel execution with checkpointing
 - [ ] Cut false positives on clean PRs (currently 3/3 for Gemini Flash-Lite)
 - [ ] One-click "Commit suggestion" buttons on PR comments (GitHub suggestion blocks)
 - [ ] Run the benchmark against Claude, GPT and larger Gemini models and compare cost and latency per review
