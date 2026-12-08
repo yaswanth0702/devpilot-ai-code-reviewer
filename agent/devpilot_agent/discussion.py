@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from .llm import LLMClient, LLMError, ToolSpec
-from .models import ReviewComment, ReviewResult
+from .models import AgentRun, ReviewComment, ReviewResult
 from .snippet import MAX_SNIPPET_CHARS
 
 
@@ -26,13 +26,14 @@ class Source(BaseModel):
 class Findings(BaseModel):
     summary: str = Field(max_length=12000)
     comments: list[ReviewComment] = Field(max_length=150)
+    agent_runs: list[AgentRun] = Field(default_factory=list, max_length=20)
 
 
 class PreviewRequest(Source):
     review: Findings
 
     def review_result(self) -> ReviewResult:
-        return ReviewResult(summary=self.review.summary, comments=self.review.comments)
+        return ReviewResult(summary=self.review.summary, comments=self.review.comments, agent_runs=self.review.agent_runs)
 
 
 class ChatTurn(BaseModel):
