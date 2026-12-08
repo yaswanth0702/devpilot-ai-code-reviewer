@@ -37,7 +37,7 @@ services:
       DEVPILOT_OPENROUTER_DAILY_LIMIT: ${DEVPILOT_OPENROUTER_DAILY_LIMIT:-40}
       GITHUB_TOKEN: ${GITHUB_TOKEN}
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   gateway:
     build: ./gateway
@@ -54,7 +54,7 @@ services:
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   pgdata:

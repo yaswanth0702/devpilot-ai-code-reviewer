@@ -196,8 +196,8 @@ class MultiAgentReview:
         return graph.compile().invoke({"results": [], "runs": []})["output"]
 
 
-def configured_review_agent(provider: str, model=None, verifier_cfg=None):
+def configured_review_agent(provider: str, model=None, verifier_cfg=None, client_factory=make_client):
     if os.getenv("DEVPILOT_MODE", "single") == "multi":
         return MultiAgentReview(verifier_cfg=verifier_cfg)
-    return ReviewAgent(make_client(provider, model),
+    return ReviewAgent(client_factory(provider, model),
                        max_steps=int(os.getenv("DEVPILOT_MAX_STEPS", "8")), verifier_cfg=verifier_cfg)

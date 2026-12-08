@@ -35,11 +35,11 @@ Gemini, Claude, GPT and OpenAI-compatible services can power reviews. The offlin
 - Automated GitHub pull request reviews and code fix generation using REST APIs, asynchronous job processing, concurrency control and human-approved fix workflows.
 - Achieved 90.9% defect detection recall and 83.3% F1 on the original 14-case Gemini benchmark; recorded 89 Python and 8 Java passing tests.
 
-**Runtime architecture:** one LLM review agent with deterministic verification, not a multi-agent system.
+**Original runtime architecture:** one LLM review agent with deterministic verification. V2 also supports the opt-in multi-agent graph described above.
 
-### PLANNED BENCHMARK EXPANSION (GEMINI)
+### EXPANDED SYNTHETIC BENCHMARK
 
-The next evaluation milestone is 1,000 distinct code review scenarios across Python, Java, JavaScript, TypeScript, Go and SQL, with 700 seeded-defect cases and 300 clean cases. The proposed runner will support bounded parallel execution, retries and checkpointing, and report precision, recall, F1, category accuracy, false-positive rate, latency and token usage.
+V2 includes 1,000 generated code samples across Python, Java, JavaScript, TypeScript, Go and SQL, with 700 seeded-defect cases and 300 clean cases. The runner supports bounded parallel execution and checkpointing and reports precision, recall, F1, category accuracy, false-positive rate, latency and token usage.
 
 **V2 status:** a reproducible synthetic dataset generator and parallel checkpointed runner are implemented on this branch; the 1,000-case live Gemini/multi-agent evaluation has not been run. The recorded 14-case benchmark remains the existing baseline.
 

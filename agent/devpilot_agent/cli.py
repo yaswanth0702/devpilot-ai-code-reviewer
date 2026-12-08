@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 
 from .agent import IncompleteReviewError, ReviewAgent
-from .llm import make_client
+from .llm import LLMError, make_client
 from .models import ReviewResult, Severity
 from .repo import LocalGitRepo
 from .verifier import VerifierConfig
@@ -37,7 +37,7 @@ def render_text(r: ReviewResult) -> str:
 def main(argv: list[str] | None = None) -> int:
     try:
         return _run(argv)
-    except IncompleteReviewError as exc:
+    except LLMError as exc:
         print(str(exc), file=sys.stderr)
         return 2
 
@@ -94,7 +94,7 @@ def _run(argv: list[str] | None) -> int:
         return 0
 
     from .multi_agent import configured_review_agent
-    agent = configured_review_agent(args.provider, args.model, VerifierConfig(min_confidence=args.min_confidence))
+    agent = configured_review_agent(args.provider, args.model, VerifierConfig(min_confidence=args.min_confidence), client_factory=make_client)
     result = agent.review(repo)
     print(result.model_dump_json(indent=2) if args.format == "json" else render_text(result))
 
@@ -130,7 +130,7 @@ def _check(args) -> int:
         return 0
 
     from .multi_agent import configured_review_agent
-    agent = configured_review_agent(args.provider, args.model)
+    agent = configured_review_agent(args.provider, args.model, client_factory=make_client)
     llm = agent.llm
     result = review_snippet(agent, code, name)
     fixed = diff = notes = None
