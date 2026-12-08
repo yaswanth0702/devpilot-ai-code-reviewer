@@ -7,8 +7,17 @@ branding:
 
 inputs:
   provider:
-    description: "LLM provider: gemini, anthropic or openai"
+    description: "LLM provider: gemini, groq, openrouter, anthropic, openai or mock"
     default: gemini
+  review-mode:
+    description: "single or multi (requires configured free-tier API keys)"
+    default: single
+  groq-api-key:
+    description: Groq API key (repository secret)
+    default: ""
+  openrouter-api-key:
+    description: OpenRouter API key (repository secret)
+    default: ""
   model:
     description: "Model name (optional). Defaults: gemini-3.1-flash-lite / claude-sonnet-5-5 / gpt-4.1"
     default: ""
@@ -64,6 +73,9 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
         DEVPILOT_PROPOSE_FIXES: ${{ inputs.propose-fixes }}
         DEVPILOT_PROVIDER: ${{ inputs.provider }}
+        DEVPILOT_MODE: ${{ inputs.review-mode }}
+        GROQ_API_KEY: ${{ inputs.groq-api-key }}
+        OPENROUTER_API_KEY: ${{ inputs.openrouter-api-key }}
         DEVPILOT_MODEL: ${{ inputs.model }}
         DEVPILOT_REASONING_EFFORT: ${{ inputs.reasoning-effort }}
         DEVPILOT_MIN_CONFIDENCE: ${{ inputs.min-confidence }}

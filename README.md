@@ -1,4 +1,20 @@
-# DevPilot: AI Code Review Agent
+# DEVPILOT: AI CODE REVIEW AGENT
+
+## DEVPILOT V2 (EXPERIMENTAL BRANCH)
+
+V2 adds a configurable LangGraph workflow: Gemini orchestrator and security reviewer, two Groq specialists (bug and performance), an OpenRouter independent verification reviewer, and a separate Gemini code-fix agent when a fix is requested. Deterministic verification and explicit human approval remain mandatory. The original single-agent mode remains the default.
+
+- Three API integrations: Gemini, Groq and OpenRouter (free-model routing only). Fallback is restricted to explicitly configured providers. Process-local HTTP request caps include retries. They are not account-wide billing limits; use free-tier accounts and disable paid billing yourself. OpenRouter may choose different free models between requests.
+- Optional PostgreSQL history saves source, findings, conversations and browser-reported approval decisions. Saved history is scoped to a private browser workspace token; keep this deployment behind authenticated access. History is disabled by default. Old unsaved conversations cannot be recovered.
+- Optional local sentence-transformer embeddings combine with BM25 using reciprocal rank fusion; Redis caches embedding vectors. No fourth hosted API is needed. Without a configured local model the system uses BM25.
+- Agent timing and token counters, internal Prometheus endpoint, example Docker monitoring stack and Kubernetes deployment manifests.
+- Expanded synthetic benchmark: 1,000 generated source samples (700 defective, 300 clean) across Python, Java, JavaScript, TypeScript, Go and SQL. Parallel runner supports checkpoints and reports failures separately. The samples are parameterized variations of labeled templates, not independent real-world PRs.
+- Python patch syntax validation and an optional network-disabled local Docker test runner. These checks do not guarantee that a patch is correct or safe.
+
+**Verification status:** New code and test cases are committed on the V2 branch. Live three-provider testing, full benchmark results, PostgreSQL integration checks, real embeddings, Kubernetes deployment and Grafana operation must still be verified. The original 14-case Gemini benchmark remains the only recorded live benchmark. Do not report 1,000 live evaluations as completed until the expanded runner produces an actual report.
+
+See [V2 setup and evaluation](docs/v2.md) for configuration and reproduction steps.
+
 
 DevPilot reviews changed code, explains suspected bugs, and prepares a diff you can approve. Use the browser for a single source file, the CLI for a local working copy, or GitHub Actions for pull requests and pushes.
 
@@ -13,7 +29,7 @@ Gemini, Claude, GPT and OpenAI-compatible services can power reviews. The offlin
 
 ---
 
-## Project highlights
+## PROJECT HIGHLIGHTS
 
 - Developed a single AI-powered code review agent using Gemini, autonomous tool calling and BM25-based retrieval to identify security vulnerabilities, logical errors and performance bottlenecks.
 - Automated GitHub pull request reviews and code fix generation using REST APIs, asynchronous job processing, concurrency control and human-approved fix workflows.
@@ -21,19 +37,19 @@ Gemini, Claude, GPT and OpenAI-compatible services can power reviews. The offlin
 
 **Runtime architecture:** one LLM review agent with deterministic verification, not a multi-agent system.
 
-### Planned benchmark expansion (Gemini)
+### PLANNED BENCHMARK EXPANSION (GEMINI)
 
 The next evaluation milestone is 1,000 distinct code review scenarios across Python, Java, JavaScript, TypeScript, Go and SQL, with 700 seeded-defect cases and 300 clean cases. The proposed runner will support bounded parallel execution, retries and checkpointing, and report precision, recall, F1, category accuracy, false-positive rate, latency and token usage.
 
-**Status:** planned; the expanded dataset and parallel runner are not yet implemented or evaluated. The recorded 14-case benchmark below remains the verified baseline.
+**V2 status:** a reproducible synthetic dataset generator and parallel checkpointed runner are implemented on this branch; the 1,000-case live Gemini/multi-agent evaluation has not been run. The recorded 14-case benchmark remains the existing baseline.
 
-## Architecture
+## ARCHITECTURE
 
 The Python agent turns source changes into a diff, reads relevant files, searches for context, and returns line-level findings. Its verifier checks the location, confidence and duplication of those findings. The browser, CLI and GitHub workflow share this review logic. The optional Java gateway handles signed webhooks, queueing and retries.
 
 Read the [architecture and approval flow](docs/architecture.md) for the boundaries between reviewing code, proposing an edit and publishing a fix.
 
-### Design decisions
+### DESIGN DECISIONS
 
 - **Async webhook handling.** A review takes 30–90 seconds with a real LLM, but GitHub times out
   webhooks after 10 seconds. The endpoint therefore only verifies and enqueues the job, then
@@ -61,7 +77,7 @@ Read the [architecture and approval flow](docs/architecture.md) for the boundari
 
 ---
 
-## Quick start
+## QUICK START
 
 Requirements: Python 3.10+ and git. For a model-backed review, supply an API key: a Gemini key from
 [Google AI Studio](https://aistudio.google.com/apikey) (it starts with `AIza`), an Anthropic key or
@@ -90,7 +106,7 @@ Tip: `export DEVPILOT_PROVIDER=gemini` makes Gemini the default, so you can leav
 default. That's fast, and it's the setup the published benchmark used. Override it with
 `DEVPILOT_MODEL` and `DEVPILOT_REASONING_EFFORT`.
 
-### Review your changes in a git repo
+### REVIEW YOUR CHANGES IN A GIT REPO
 
 ```bash
 
@@ -116,7 +132,7 @@ Example output: see [docs/local-mode-output.txt](docs/local-mode-output.txt).
 
 ---
 
-## Paste code or check a single file
+## PASTE CODE OR CHECK A SINGLE FILE
 
 To try the browser workspace locally, install the Python service and start the offline provider:
 
@@ -180,7 +196,7 @@ The full review is in [docs/paste-review-example.md](docs/paste-review-example.m
 
 ---
 
-## Use DevPilot with GitHub
+## USE DEVPILOT WITH GITHUB
 
 Follow the [GitHub setup and approval guide](docs/github-approvals.md) to install the workflow. Add a Gemini Actions secret for model-backed reviews. Repositories without the secret start with the offline pattern checker. Eligible pull requests receive inline findings, and direct pushes receive a commit review. The workflow can also propose a patch for findings it can fix.
 
@@ -192,11 +208,11 @@ For new repositories, configure the onboarding webhook once for the owner or org
 
 ---
 
-## Self-hosted server (Spring Boot gateway)
+## SELF-HOSTED SERVER (SPRING BOOT GATEWAY)
 
 Use this if you want to run the review service yourself instead of in GitHub Actions.
 
-### 1. Run the services
+### 1. RUN THE SERVICES
 
 ```bash
 cp .env.example .env        # fill in ANTHROPIC_API_KEY, GITHUB_TOKEN, GITHUB_WEBHOOK_SECRET
@@ -206,7 +222,7 @@ docker compose up --build   # postgres + agent (:8000) + gateway (:8080)
 `GITHUB_TOKEN` is a fine-grained personal access token with **Pull requests: Read and write** and
 **Contents: Read** on the repos you want reviewed.
 
-### 2. Expose the gateway and add a webhook
+### 2. EXPOSE THE GATEWAY AND ADD A WEBHOOK
 
 For local testing, expose the gateway with a tunnel, e.g. `ngrok http 8080`. Then in your repo, go
 to **Settings → Webhooks → Add webhook** and set:
@@ -219,7 +235,7 @@ to **Settings → Webhooks → Add webhook** and set:
 Open a PR, and within a minute or two DevPilot posts its review.
 `GET http://localhost:8080/api/reviews` shows job status, attempts, timings and errors.
 
-### Try GitHub mode without GitHub
+### TRY GITHUB MODE WITHOUT GITHUB
 
 `scripts/e2e_demo.sh` starts a fake GitHub API, the agent and the gateway, sends a **signed**
 webhook, and prints the review that gets posted:
@@ -233,9 +249,9 @@ Recorded output: [docs/e2e-demo-output.txt](docs/e2e-demo-output.txt).
 
 ---
 
-## Results
+## RESULTS
 
-### Development contributions and verification
+### DEVELOPMENT CONTRIBUTIONS AND VERIFICATION
 
 | Development agent | Responsibility | Delivered and checked |
 |---|---|---|
@@ -255,13 +271,13 @@ Local verification passed **89 Python tests and 8 Java tests**, plus a signed we
 CI runs the agent tests on Python 3.10 and 3.12, plus the gateway tests and the offline benchmark, on
 every push.
 
-### End-to-end run
+### END-TO-END RUN
 
 A signed webhook flows through gateway → queue → worker → agent → verifier → GitHub review API.
 The job completed on the first attempt (`status: DONE`), and one inline comment was posted on the
 right line of the PR. See [docs/e2e-demo-output.txt](docs/e2e-demo-output.txt).
 
-### Seeded-bug benchmark
+### SEEDED-BUG BENCHMARK
 
 [`agent/evals/cases.py`](agent/evals/cases.py) contains 14 realistic PRs:
 
@@ -331,7 +347,7 @@ DEVPILOT_MODEL=gemini-3.1-flash-lite DEVPILOT_REASONING_EFFORT=minimal \
 
 ---
 
-## Configuration
+## CONFIGURATION
 
 | Variable | Service | Default | Purpose |
 |---|---|---|---|
@@ -350,7 +366,7 @@ DEVPILOT_MODEL=gemini-3.1-flash-lite DEVPILOT_REASONING_EFFORT=minimal \
 | `DATABASE_URL` | gateway | in-memory H2 | Postgres JDBC URL in production |
 | `AGENT_URL` | gateway | `http://localhost:8000` | agent service address |
 
-## Project structure
+## PROJECT STRUCTURE
 
 ```
 agent/                      Python agent service + CLI
@@ -383,22 +399,24 @@ docs/                       recorded outputs and the paste-review example
 docker-compose.yml
 ```
 
-## Roadmap
+## ROADMAP
 
 - [x] GitHub Action: PR reviews, direct-push commit comments, code-only filtering
 - [x] Paste code or check a single file, with a suggested fix shown as a diff
 - [x] Gemini support (OpenAI-compatible endpoint, thought signatures), rate-limit-aware retries
-- [ ] Expand Gemini benchmark to 1,000 distinct scenarios and implement parallel execution with checkpointing
+- [x] Add 1,000-case synthetic dataset generator and parallel execution with checkpointing
+- [ ] Run and validate the full live benchmark
 - [ ] Cut false positives on clean PRs (currently 3/3 for Gemini Flash-Lite)
 - [ ] One-click "Commit suggestion" buttons on PR comments (GitHub suggestion blocks)
 - [ ] Run the benchmark against Claude, GPT and larger Gemini models and compare cost and latency per review
-- [ ] Embedding-based code search alongside BM25 (hybrid retrieval)
+- [x] Optional local embedding-based code search alongside BM25 (hybrid retrieval); validate quality before production
 - [ ] Re-review only new commits on `synchronize`, and resolve comments that were fixed
 - [x] GitHub App installation tokens for new repository onboarding
 - [ ] Installation tokens for the optional Java PR review gateway
-- [ ] Run the project's tests in a sandbox as an agent tool
+- [x] Add Python syntax guard and optional isolated local test runner
+- [ ] Integrate a hardened multi-language execution sandbox
 - [ ] Deploy to AWS (ECS Fargate + RDS) with Terraform
 
-## License
+## LICENSE
 
 MIT

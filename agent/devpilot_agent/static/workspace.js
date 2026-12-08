@@ -150,6 +150,7 @@ el("preview").onclick = async () => {
       el("diff").append(node("span", line, kind));
     }
     el("notes").textContent = result.fix_notes;
+    if (result.fix_agent) el("agentRuns").append(node("p", "CODE FIX · " + result.fix_agent.provider + " · " + result.fix_agent.seconds + "s", "status"));
     el("diffBox").hidden = false;
     el("preview").hidden = true;
     status("Review the diff. Apply these changes to the editor?");
@@ -159,6 +160,7 @@ el("preview").onclick = async () => {
 };
 
 el("decline").onclick = () => {
+  recordDecision("declined", proposal, conversationId);
   proposal = null;
   el("diffBox").hidden = true;
   el("preview").hidden = false;
@@ -172,6 +174,7 @@ el("approve").onclick = () => {
     return;
   }
   approved = proposal;
+  recordDecision("approved", proposal, conversationId);
   version++;
   proposal = reviewed = null;
   el("question").disabled = el("send").disabled = true;
@@ -318,4 +321,14 @@ function initHistory() {
     } catch(err) { el("historyStatus").textContent=err.message; }
   };
   refreshHistory();
+}
+
+async function recordDecision(decision, proposed, id) {
+  if (!proposed || !id || !workspaceToken) return;
+  try {
+    const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(proposed.code));
+    const original_sha256 = Array.from(new Uint8Array(bytes), b=>b.toString(16).padStart(2,"0")).join("");
+    await historyRequest("/history/" + id + "/approval", "POST", {decision,original_sha256,fixed_code:proposed.fixed});
+    el("historyStatus").textContent = "Decision recorded in saved history.";
+  } catch(err) { el("historyStatus").textContent = "Decision not saved: " + err.message; }
 }

@@ -3,7 +3,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /
 WORKDIR /app
 COPY pyproject.toml ./
 COPY devpilot_agent ./devpilot_agent
-RUN pip install --no-cache-dir .
+ARG INSTALL_HYBRID=false
+RUN if [ "$INSTALL_HYBRID" = true ]; then pip install --no-cache-dir '.[hybrid]'; else pip install --no-cache-dir .; fi
 RUN useradd -m devpilot
 USER devpilot
 EXPOSE 8000

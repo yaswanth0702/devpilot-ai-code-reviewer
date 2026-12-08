@@ -49,6 +49,7 @@ def db():
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
                 )
             """)
+            conn.execute("ALTER TABLE devpilot_conversation ADD COLUMN IF NOT EXISTS approvals JSONB NOT NULL DEFAULT '[]'::jsonb")
             conn.execute("CREATE INDEX IF NOT EXISTS dp_conversation_owner ON devpilot_conversation(owner_hash, updated_at DESC)")
             conn.commit()
             yield conn
@@ -101,7 +102,7 @@ def get_history(conversation_id: uuid.UUID, x_devpilot_workspace: str = Header(d
     with db() as conn:
         row = _load(conn, owner, conversation_id)
     return {"id": row["id"], "filename": row["filename"], "code": row["source_code"],
-            "review": row["review"], "history": row["messages"]}
+            "review": row["review"], "history": row["messages"], "approvals": row["approvals"]}
 
 
 @router.delete("/{conversation_id}")
@@ -137,3 +138,31 @@ def saved_chat(conversation_id: uuid.UUID, req: Question, x_devpilot_workspace: 
         if updated != 1:
             raise HTTPException(409, "Conversation changed. Reopen it and try again.")
     return {"answer": answer[:4000]}
+
+class Approval(BaseModel):
+    decision: str = Field(pattern=r"^(approved|declined)$")
+    original_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    fixed_code: str = Field(min_length=1, max_length=60000)
+
+
+@router.post("/{conversation_id}/approval")
+def record_approval(conversation_id: uuid.UUID, req: Approval, x_devpilot_workspace: str = Header(default="")):
+    """Browser-reported decision; not GitHub authorization or proof of execution."""
+    from psycopg.types.json import Jsonb
+    from datetime import timezone
+    owner = owner_key(x_devpilot_workspace)
+    with db() as conn:
+        row = _load(conn, owner, conversation_id)
+        digest = hashlib.sha256(row["source_code"].encode()).hexdigest()
+        if digest != req.original_sha256:
+            raise HTTPException(409, "Reviewed source changed.")
+        if len(row["approvals"]) >= 100:
+            raise HTTPException(409, "Approval history is full.")
+        event = {"decision": req.decision, "fixed_code": req.fixed_code,
+                 "reported_at": datetime.now(timezone.utc).isoformat()}
+        changed = conn.execute("""UPDATE devpilot_conversation SET approvals=approvals || %s,
+                revision=revision+1, updated_at=now() WHERE id=%s AND owner_hash=%s AND revision=%s""",
+                (Jsonb([event]), conversation_id, owner, row["revision"])).rowcount
+        if changed != 1:
+            raise HTTPException(409, "Conversation changed; reopen it.")
+    return {"recorded": True}

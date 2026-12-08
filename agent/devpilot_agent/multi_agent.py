@@ -55,6 +55,8 @@ class RoutedClient:
         self.provider = preferred
         self.model = MODELS[preferred]
         self.clients = {}
+        self.input_tokens = self.output_tokens = self.tool_calls = 0
+        self.providers_used = set()
 
     def complete(self, system, messages, tools):
         errors = []
@@ -74,6 +76,10 @@ class RoutedClient:
                                           for b in m["content"]]} for m in messages]
                 response = client.complete(system, messages if name == self.provider else clean, tools)
                 self.provider, self.model = name, client.model
+                self.providers_used.add(name)
+                self.input_tokens += response.input_tokens
+                self.output_tokens += response.output_tokens
+                self.tool_calls += len(response.tool_calls)
                 return response
             except (LLMError, ValueError) as exc:
                 errors.append(f"{name}: {type(exc).__name__}")

@@ -16,7 +16,7 @@ from .agent import ReviewAgent
 from .history import router as history_router, enabled as history_enabled
 from .discussion import ChatRequest, PreviewRequest, Source, discuss
 from .llm import LLMError, make_client
-from .models import ReviewRequest, ReviewResult
+from .models import AgentRun, ReviewRequest, ReviewResult
 from .onboarding import router as onboarding_router
 from .repo import GitHubRepo, InMemoryRepo
 from .snippet import fix_code, review_snippet
@@ -44,6 +44,20 @@ def _record_agents(result):
             row["output_tokens_total"] += run.output_tokens
             row["seconds_sum"] += run.seconds
 
+
+
+def _propose_fix(agent, code, filename, result):
+    started = time.monotonic()
+    llm = agent.llm
+    fixed, diff, notes = fix_code(llm, code, filename, result)
+    telemetry = None
+    if hasattr(llm, "providers_used") and llm.providers_used:
+        run = AgentRun(role="code_fix", provider=llm.provider, model=llm.model,
+                       seconds=round(time.monotonic()-started, 3), input_tokens=llm.input_tokens,
+                       output_tokens=llm.output_tokens, tool_calls=llm.tool_calls)
+        _record_agents(ReviewResult(summary="Fix proposal", comments=[], agent_runs=[run]))
+        telemetry = run.model_dump(mode="json")
+    return fixed, diff, notes, telemetry
 
 
 def _agent() -> ReviewAgent:
@@ -126,8 +140,8 @@ def check(req: CheckRequest) -> dict:
         _record_agents(result)
         out: dict = {"review": result.model_dump(mode="json"), "fixed_code": None, "diff": "", "fix_notes": ""}
         if req.fix:
-            fixed, diff, notes = fix_code(agent.llm, req.code, req.filename or "pasted_code", result)
-            out.update(fixed_code=fixed, diff=diff, fix_notes=notes)
+            fixed, diff, notes, telemetry = _propose_fix(agent, req.code, req.filename or "pasted_code", result)
+            out.update(fixed_code=fixed, diff=diff, fix_notes=notes, fix_agent=telemetry)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
     except (LLMError, RuntimeError) as e:
@@ -139,10 +153,10 @@ def check(req: CheckRequest) -> dict:
 def preview(req: PreviewRequest) -> dict:
     """Prepare a proposed edit for the supplied review. This does not write any file."""
     try:
-        fixed, diff, notes = fix_code(_agent().llm, req.code, req.filename, req.review_result())
+        fixed, diff, notes, telemetry = _propose_fix(_agent(), req.code, req.filename, req.review_result())
     except (LLMError, RuntimeError) as e:
         raise HTTPException(502, _friendly(e)) from e
-    return {"fixed_code": fixed, "diff": diff, "fix_notes": notes}
+    return {"fixed_code": fixed, "diff": diff, "fix_notes": notes, "fix_agent": telemetry}
 
 
 @app.post("/chat")
