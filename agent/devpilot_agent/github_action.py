@@ -87,6 +87,10 @@ def _api_client(token: str) -> httpx.Client:
 
 def _make_agent():
     provider = os.getenv("DEVPILOT_PROVIDER", "gemini")
+    if os.getenv("DEVPILOT_MODE", "single") == "multi":
+        from .multi_agent import MultiAgentReview
+        agent = MultiAgentReview(VerifierConfig(min_confidence=float(os.getenv("DEVPILOT_MIN_CONFIDENCE", "0.5"))))
+        return agent, "multi", "gemini/groq/openrouter"
     llm = make_client(provider, os.getenv("DEVPILOT_MODEL") or None)
     agent = ReviewAgent(
         llm,

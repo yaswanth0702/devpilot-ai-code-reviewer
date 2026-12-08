@@ -7,7 +7,8 @@ import os
 import threading
 import time
 from collections import Counter
-from typing import Annotated, Callable, TypedDict
+from typing import Annotated, Callable
+from typing_extensions import TypedDict
 
 from .agent import ReviewAgent, SYSTEM_PROMPT
 from .diff_parser import parse_unified_diff

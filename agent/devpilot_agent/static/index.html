@@ -8,31 +8,38 @@
   <script defer src="/static/workspace.js"></script>
 </head>
 <body>
-  <header><span class="mark" aria-hidden="true">dp</span><strong>DevPilot</strong><span class="divider">/</span> Code review<span id="provider" hidden></span></header>
+  <header><span class="mark" aria-hidden="true">dp</span><strong>DEVPILOT</strong><span class="divider">/</span> Code review<span id="provider" hidden></span></header>
   <main>
-    <h1>Review workspace</h1>
+    <h1>REVIEW WORKSPACE</h1>
     <p class="intro">Review a source file, discuss the findings, and approve the changes you want to keep.</p>
+    <section class="panel" id="historyPanel" hidden aria-labelledby="history-heading">
+      <div class="heading"><h2 id="history-heading">CONVERSATION HISTORY</h2><button class="secondary" id="newChat">New chat</button></div>
+      <p>Saving is optional. Saved source, findings and messages are stored in your private workspace database. Do not save sensitive code.</p>
+      <div class="actions"><button id="saveConversation" disabled>Save current conversation</button><button id="deleteConversation" class="secondary" disabled>Delete saved conversation</button></div>
+      <label for="historySearch">Find a conversation</label><input id="historySearch" type="search" maxlength="255" placeholder="Search filenames or review summaries">
+      <div class="actions" id="historyList"></div><p id="historyStatus" role="status"></p>
+    </section>
     <div class="workspace">
       <section class="panel" aria-labelledby="source-heading">
-        <div class="heading"><h2 id="source-heading">Source file</h2><div class="fileTools"><button class="secondary" id="example">Try an example</button><button class="secondary" id="openFile">Open file</button></div><input type="file" id="file" hidden></div>
+        <div class="heading"><h2 id="source-heading">SOURCE FILE</h2><div class="fileTools"><button class="secondary" id="example">Try an example</button><button class="secondary" id="openFile">Open file</button></div><input type="file" id="file" hidden></div>
         <label for="name">Filename</label><input id="name" type="text" placeholder="example.py" maxlength="255" autocomplete="off">
         <label for="code">Source code</label><textarea id="code" placeholder="Paste your code here..." spellcheck="false" autocapitalize="off"></textarea>
         <div class="actions"><button id="review">Review code</button><button id="download" class="secondary" hidden>Download fixed file</button></div>
         <p id="status" class="status" role="status" aria-live="polite">Open a UTF-8 text file or paste up to 60,000 characters.</p>
       </section>
       <section class="panel" aria-labelledby="findings-heading">
-        <div class="heading"><h2 id="findings-heading">Review findings</h2><span id="count"></span></div>
+        <div class="heading"><h2 id="findings-heading">REVIEW FINDINGS</h2><span id="count"></span></div>
         <p id="summary">Findings will appear here after you review a file.</p>
-        <div id="findings"></div>
+        <div id="agentRuns"></div><div id="findings"></div>
         <button id="preview" hidden>Preview fixes</button>
         <div id="diffBox" hidden>
-          <h3>Proposed changes</h3><p id="notes"></p><pre id="diff" tabindex="0" aria-label="Proposed code changes"></pre>
+          <h3>PROPOSED CHANGES</h3><p id="notes"></p><pre id="diff" tabindex="0" aria-label="Proposed code changes"></pre>
           <div class="actions"><button id="approve">Approve and apply</button><button class="secondary" id="decline">Decline</button></div>
         </div>
       </section>
     </div>
     <section class="panel discussion" aria-labelledby="chat-heading">
-      <div class="heading"><h2 id="chat-heading">Review discussion</h2></div>
+      <div class="heading"><h2 id="chat-heading">REVIEW DISCUSSION</h2></div>
       <div id="messages" role="log" aria-live="polite"><p id="chatHelp">Review a file to ask about a finding, a suggested fix, or a test case.</p></div>
       <form id="chatForm"><label for="question" class="visually-hidden">Question about the review</label><input id="question" placeholder="Ask about this review…" maxlength="2000" disabled><button id="send" class="secondary" disabled>Send</button></form>
       <p id="chatStatus" class="status" role="status"></p>

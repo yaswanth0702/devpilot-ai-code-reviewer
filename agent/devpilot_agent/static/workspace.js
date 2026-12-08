@@ -10,6 +10,8 @@ let reviewed = null;
 let proposal = null;
 let approved = null;
 let history = [];
+let conversationId = null;
+let workspaceToken = null;
 
 function status(message, error = false) {
   el("status").textContent = message;
@@ -27,6 +29,9 @@ function resetReview() {
   version++;
   reviewed = proposal = approved = null;
   history = [];
+  conversationId = null;
+  el("saveConversation").disabled = el("deleteConversation").disabled = true;
+  el("agentRuns").replaceChildren();
   el("review").disabled = false;
   el("preview").disabled = false;
   el("preview").hidden = el("diffBox").hidden = el("download").hidden = true;
@@ -69,7 +74,8 @@ el("code").oninput = () => {
 el("name").oninput = () => { resetReview(); status("Review this file to see findings."); };
 fetch("/health").then(response => response.ok ? response.json() : null).then(health => {
   if (!health?.provider) return;
-  el("provider").textContent = health.provider === "mock" ? "Offline demo" : "Provider · " + health.provider;
+  el("provider").textContent = health.mode === "multi" ? "Multi-agent review" : health.provider === "mock" ? "Offline demo" : "Provider · " + health.provider;
+  if (health.history_enabled) initHistory();
   el("provider").hidden = false;
 }).catch(() => {});
 
@@ -118,18 +124,7 @@ el("review").onclick = async () => {
     const {review} = await post("/check", input);
     if (version !== current) return;
     reviewed = Object.freeze({...input, review, bom: originalFile?.bom ?? false});
-    el("summary").textContent = review.summary;
-    el("count").textContent = review.comments.length + (review.comments.length === 1 ? " finding" : " findings");
-    for (const finding of review.comments) {
-      const row = node("article", "", "finding");
-      row.append(node("small", finding.severity.toUpperCase() + " · " + finding.category + " · line " + finding.line));
-      row.append(node("p", finding.body));
-      if (finding.suggestion) row.append(node("p", finding.suggestion, "suggestion"));
-      el("findings").append(row);
-    }
-    el("preview").hidden = !review.comments.length;
-    el("send").disabled = el("question").disabled = false;
-    el("messages").replaceChildren(node("p", "What would you like to know about this review?"));
+    renderReview(review);
     status("Review complete. Your source is unchanged.");
   } catch (err) { if (version === current) status(err.message, true); }
   finally { if (version === current) el("review").disabled = false; }
@@ -216,7 +211,7 @@ el("chatForm").onsubmit = async event => {
   el("send").disabled = true;
   el("chatStatus").textContent = "Thinking…";
   try {
-    const response = await post("/chat", {...reviewed, question, history: history.slice(-8)});
+    const response = conversationId ? await historyRequest("/history/" + conversationId + "/chat", "POST", {question}) : await post("/chat", {...reviewed, question, history: history.slice(-8)});
     if (current !== version) return;
     addTurn("user", question);
     addTurn("assistant", response.answer);
@@ -225,3 +220,102 @@ el("chatForm").onsubmit = async event => {
   } catch (err) { if (current === version) el("chatStatus").textContent = err.message; }
   finally { if (current === version) el("send").disabled = false; }
 };
+
+function renderReview(review) {
+  el("summary").textContent = review.summary;
+  el("count").textContent = review.comments.length + (review.comments.length === 1 ? " finding" : " findings");
+  for (const finding of review.comments) {
+    const row = node("article", "", "finding");
+    row.append(node("small", finding.severity.toUpperCase() + " · " + finding.category + " · line " + finding.line));
+    row.append(node("p", finding.body));
+    if (finding.suggestion) row.append(node("p", finding.suggestion, "suggestion"));
+    el("findings").append(row);
+  }
+  el("preview").hidden = !review.comments.length;
+  el("send").disabled = el("question").disabled = false;
+  el("messages").replaceChildren(node("p", "What would you like to know about this review?"));
+  el("saveConversation").disabled = !workspaceToken;
+  for (const run of review.agent_runs || []) {
+    el("agentRuns").append(node("p", run.role.toUpperCase() + " · " + run.provider + " · " + run.seconds + "s · " + (run.input_tokens + run.output_tokens) + " tokens", "status"));
+  }
+}
+
+async function historyRequest(path, method="GET", data) {
+  const response = await fetch(path, {method, headers: {"Content-Type":"application/json", "X-DevPilot-Workspace":workspaceToken}, ...(data ? {body:JSON.stringify(data)} : {})});
+  const body = await response.json();
+  if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : "History request failed.");
+  return body;
+}
+async function refreshHistory() {
+  if (!workspaceToken) return;
+  const query = encodeURIComponent(el("historySearch").value);
+  try {
+    const rows = await historyRequest("/history?q=" + query);
+    el("historyList").replaceChildren();
+    for (const row of rows) {
+      const button = node("button", row.filename + " · " + new Date(row.updated_at).toLocaleDateString(), "secondary");
+      button.onclick = async () => {
+        const current = resetReview();
+        try {
+          const saved = await historyRequest("/history/" + row.id);
+          if (current !== version) return;
+          originalFile = {text:saved.code, bom:false};
+          el("code").value = saved.code;
+          el("name").value = saved.filename;
+          el("example").hidden = true;
+          conversationId = saved.id;
+          reviewed = Object.freeze({code:saved.code, filename:saved.filename, review:saved.review, bom:false});
+          renderReview(saved.review);
+          for (const turn of saved.history) addTurn(turn.role, turn.text);
+          el("saveConversation").disabled = true;
+          el("deleteConversation").disabled = false;
+          status("Saved conversation reopened.");
+        } catch(err) { el("historyStatus").textContent = err.message; }
+      };
+      el("historyList").append(button);
+    }
+    el("historyStatus").textContent = rows.length ? rows.length + " saved conversation(s)." : "No saved conversations.";
+  } catch(err) { el("historyStatus").textContent = err.message; }
+}
+function initHistory() {
+  try {
+    workspaceToken = localStorage.getItem("devpilot-workspace-v2");
+    if (!/^[a-f0-9]{64}$/.test(workspaceToken || "")) {
+      workspaceToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b=>b.toString(16).padStart(2,"0")).join("");
+      localStorage.setItem("devpilot-workspace-v2",workspaceToken);
+    }
+  } catch(err) { return; }
+  el("historyPanel").hidden = false;
+  el("saveConversation").disabled = !reviewed;
+  el("historySearch").onchange = refreshHistory;
+  el("newChat").onclick = () => {
+    resetReview(); originalFile = null; el("code").value = ""; el("name").value = "";
+    el("example").hidden = false; status("New conversation. Paste source to review.");
+  };
+  el("saveConversation").onclick = async () => {
+    if (!reviewed || conversationId) return;
+    const current = version;
+    el("saveConversation").disabled = true;
+    try {
+      const saved = await historyRequest("/history","POST",{...reviewed,history:history.slice(-100)});
+      if (current === version) {
+        conversationId = saved.id; el("deleteConversation").disabled = false;
+        el("historyStatus").textContent = "Conversation saved.";
+      }
+      await refreshHistory();
+    } catch(err) { if (current === version) { el("saveConversation").disabled = false; el("historyStatus").textContent=err.message; } }
+  };
+  el("deleteConversation").onclick = async () => {
+    if (!conversationId || !confirm("Delete this saved conversation and source code?")) return;
+    const id = conversationId;
+    try {
+      await historyRequest("/history/" + id,"DELETE");
+      if (conversationId === id) {
+        conversationId = null; el("deleteConversation").disabled = true;
+        el("saveConversation").disabled = !reviewed;
+      }
+      await refreshHistory();
+    } catch(err) { el("historyStatus").textContent=err.message; }
+  };
+  refreshHistory();
+}
