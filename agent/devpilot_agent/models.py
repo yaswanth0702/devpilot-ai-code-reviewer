@@ -47,6 +47,16 @@ class DroppedComment(BaseModel):
     reason: str
 
 
+class AgentRun(BaseModel):
+    role: str
+    provider: str
+    model: str
+    seconds: float
+    input_tokens: int = 0
+    output_tokens: int = 0
+    tool_calls: int = 0
+
+
 class ReviewResult(BaseModel):
     summary: str
     comments: list[ReviewComment]
@@ -55,3 +65,4 @@ class ReviewResult(BaseModel):
     tool_calls: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
+    agent_runs: list[AgentRun] = Field(default_factory=list)

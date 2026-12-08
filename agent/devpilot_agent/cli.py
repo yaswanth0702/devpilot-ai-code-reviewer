@@ -50,7 +50,7 @@ def _run(argv: list[str] | None) -> int:
     g = r.add_mutually_exclusive_group()
     g.add_argument("--base", help="review current branch against this base, e.g. main")
     g.add_argument("--staged", action="store_true", help="review staged changes only")
-    r.add_argument("--provider", default=os.getenv("DEVPILOT_PROVIDER", "anthropic"), choices=["anthropic", "openai", "gemini", "mock"])
+    r.add_argument("--provider", default=os.getenv("DEVPILOT_PROVIDER", "anthropic"), choices=["anthropic", "openai", "gemini", "groq", "openrouter", "mock"])
     r.add_argument("--model", default=None)
     r.add_argument("--format", default="text", choices=["text", "json"])
     r.add_argument("--min-confidence", type=float, default=0.5)
@@ -64,12 +64,12 @@ def _run(argv: list[str] | None) -> int:
     output = c.add_mutually_exclusive_group()
     output.add_argument("--apply", action="store_true", help="preview a fix and ask before replacing the source file")
     output.add_argument("--write", action="store_true", help="with --fix: save the fixed code next to the file as <name>.fixed<ext>")
-    c.add_argument("--provider", default=os.getenv("DEVPILOT_PROVIDER", "anthropic"), choices=["anthropic", "openai", "gemini", "mock"])
+    c.add_argument("--provider", default=os.getenv("DEVPILOT_PROVIDER", "anthropic"), choices=["anthropic", "openai", "gemini", "groq", "openrouter", "mock"])
     c.add_argument("--model", default=None)
     c.add_argument("--format", default="text", choices=["text", "json"])
     c.add_argument("-v", "--verbose", action="store_true")
     w = sub.add_parser("web", help="open a local web page where you can paste code for review")
-    w.add_argument("--provider", default=os.getenv("DEVPILOT_PROVIDER", "anthropic"), choices=["anthropic", "openai", "gemini", "mock"])
+    w.add_argument("--provider", default=os.getenv("DEVPILOT_PROVIDER", "anthropic"), choices=["anthropic", "openai", "gemini", "groq", "openrouter", "mock"])
     w.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
     if args.cmd == "check":
@@ -93,7 +93,8 @@ def _run(argv: list[str] | None) -> int:
         print("No changes to review.")
         return 0
 
-    agent = ReviewAgent(make_client(args.provider, args.model), verifier_cfg=VerifierConfig(min_confidence=args.min_confidence))
+    from .multi_agent import configured_review_agent
+    agent = configured_review_agent(args.provider, args.model, VerifierConfig(min_confidence=args.min_confidence))
     result = agent.review(repo)
     print(result.model_dump_json(indent=2) if args.format == "json" else render_text(result))
 
@@ -128,8 +129,10 @@ def _check(args) -> int:
         print("No code to review.")
         return 0
 
-    llm = make_client(args.provider, args.model)
-    result = review_snippet(ReviewAgent(llm), code, name)
+    from .multi_agent import configured_review_agent
+    agent = configured_review_agent(args.provider, args.model)
+    llm = agent.llm
+    result = review_snippet(agent, code, name)
     fixed = diff = notes = None
     if args.fix or args.apply:
         fixed, diff, notes = fix_code(llm, code, name, result)

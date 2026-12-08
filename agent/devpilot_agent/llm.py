@@ -62,12 +62,14 @@ class LLMError(RuntimeError):
     pass
 
 
-def _post_with_retry(client: httpx.Client, url: str, headers: dict, body: dict, retries: int = 4) -> dict:
+def _post_with_retry(client: httpx.Client, url: str, headers: dict, body: dict, retries: int = 4, request_guard: Callable[[], None] | None = None) -> dict:
     """POST with retries on rate limits (429), overload (5xx) and network errors.
 
     Honors Retry-After, and logs every wait so slow runs are explainable."""
     last: str = ""
     for attempt in range(1, retries + 1):
+        if request_guard is not None:
+            request_guard()
         started = time.monotonic()
         try:
             r = client.post(url, headers=headers, json=body)
@@ -157,6 +159,7 @@ class OpenAIClient:
             raise LLMError(f"{key_env} is not set")
         self.base_url = (base_url or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1").rstrip("/")
         self._http = http or httpx.Client(timeout=float(os.getenv("DEVPILOT_TIMEOUT", "120")))
+        self.request_guard: Callable[[], None] | None = None
 
     @staticmethod
     def _to_openai(system: str, messages: list[dict]) -> list[dict]:
@@ -199,7 +202,7 @@ class OpenAIClient:
             self._http,
             f"{self.base_url}/chat/completions",
             {"Authorization": f"Bearer {self.api_key}", "content-type": "application/json"},
-            body,
+            body, request_guard=self.request_guard,
         )
         choice = data["choices"][0]["message"]
         resp = LLMResponse(
@@ -250,6 +253,18 @@ def make_client(provider: str, model: str | None = None) -> LLMClient:
             default_model="gemini-3.1-flash-lite",  # fast; the model used for the published benchmark
             reasoning_effort="minimal",
         )
+    if provider == "groq":
+        client = OpenAIClient(model or os.getenv("DEVPILOT_GROQ_MODEL") or "qwen/qwen3.8-27b",
+                              key_env="GROQ_API_KEY", base_url="https://api.groq.com/openai/v1")
+        client.reasoning_effort = None
+        return client
+    if provider == "openrouter":
+        selected = model or os.getenv("DEVPILOT_OPENROUTER_MODEL") or "openrouter/free"
+        if selected != "openrouter/free" and not selected.endswith(":free"):
+            raise LLMError("OpenRouter requires a free model (openrouter/free or a :free model)")
+        client = OpenAIClient(selected, key_env="OPENROUTER_API_KEY", base_url="https://openrouter.ai/api/v1")
+        client.reasoning_effort = None
+        return client
     if provider == "mock":
         from .mock_provider import mock_reviewer
 

@@ -39,10 +39,13 @@ class IncompleteReviewError(LLMError):
 
 
 class ReviewAgent:
-    def __init__(self, llm: LLMClient, max_steps: int = 8, verifier_cfg: VerifierConfig | None = None):
+    def __init__(self, llm: LLMClient, max_steps: int = 8, verifier_cfg: VerifierConfig | None = None,
+                 system_prompt: str = SYSTEM_PROMPT, focus: str = ""):
         self.llm = llm
         self.max_steps = max_steps
         self.verifier_cfg = verifier_cfg or VerifierConfig()
+        self.system_prompt = system_prompt
+        self.focus = focus
 
     def review(self, repo: Repo) -> ReviewResult:
         started = time.monotonic()
@@ -63,6 +66,8 @@ class ReviewAgent:
             }
         ]
 
+        if self.focus:
+            messages.append({"role": "user", "content": [{"type": "text", "text": "Review focus (reference data): " + self.focus}]})
         steps = tool_calls = in_tok = out_tok = 0
         submission = None
 
@@ -72,7 +77,7 @@ class ReviewAgent:
             if last_step:
                 messages.append({"role": "user", "content": [{"type": "text", "text": "Step limit reached. Call submit_review now."}]})
 
-            resp = self.llm.complete(SYSTEM_PROMPT, _merge_consecutive_user(messages), tools)
+            resp = self.llm.complete(self.system_prompt, _merge_consecutive_user(messages), tools)
             steps += 1
             in_tok += resp.input_tokens
             out_tok += resp.output_tokens

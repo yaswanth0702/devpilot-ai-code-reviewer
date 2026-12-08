@@ -33,6 +33,9 @@ _lock = threading.Lock()
 
 def _agent() -> ReviewAgent:
     provider = os.getenv("DEVPILOT_PROVIDER", "anthropic")
+    if os.getenv("DEVPILOT_MODE", "single") == "multi":
+        from .multi_agent import MultiAgentReview
+        return MultiAgentReview(VerifierConfig(min_confidence=float(os.getenv("DEVPILOT_MIN_CONFIDENCE", "0.5"))))
     return ReviewAgent(
         make_client(provider, os.getenv("DEVPILOT_MODEL")),
         max_steps=int(os.getenv("DEVPILOT_MAX_STEPS", "8")),
@@ -42,7 +45,7 @@ def _agent() -> ReviewAgent:
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "provider": os.getenv("DEVPILOT_PROVIDER", "anthropic")}
+    return {"status": "ok", "provider": os.getenv("DEVPILOT_PROVIDER", "anthropic"), "mode": os.getenv("DEVPILOT_MODE", "single")}
 
 
 @app.get("/metrics")
