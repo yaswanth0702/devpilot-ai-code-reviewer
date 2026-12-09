@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, devpilot-v2]
   pull_request:
 
 jobs:
@@ -23,6 +23,13 @@ jobs:
       - run: pytest -q
       - name: Offline eval (rule-based baseline)
         run: python -m evals.run_eval --provider mock
+      - name: Expanded offline benchmark
+        run: python -m evals.run_expanded --provider mock --out /tmp/devpilot-expanded --workers 2
+      - name: Save offline benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: expanded-mock-${{ matrix.python-version }}
+          path: /tmp/devpilot-expanded/report.json
 
   gateway:
     runs-on: ubuntu-latest

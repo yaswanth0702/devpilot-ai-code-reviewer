@@ -56,3 +56,8 @@ form input { flex:1; min-width:0 }
 
 .fileTools { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end }
 #provider { margin-left:auto; color:var(--soft); font-size:13px }
+
+#historyPanel { margin-bottom: 16px }
+#historyList button { overflow-wrap:anywhere; max-width:100% }
+#historyStatus { margin-top:10px; font-size:13px; color:var(--soft) }
+header strong,h1,h2,h3 { text-transform:uppercase; letter-spacing:normal }

@@ -28,7 +28,7 @@ READ_FILE = ToolSpec(
 
 SEARCH_CODE = ToolSpec(
     name="search_code",
-    description="Keyword (BM25) search across the repository. Returns the best-matching file regions.",
+    description="Ranked code search over available files (BM25 or optional hybrid). Returns best-matching regions.",
     input_schema={
         "type": "object",
         "properties": {"query": {"type": "string"}, "k": {"type": "integer", "default": 5}},
@@ -79,7 +79,8 @@ class ToolExecutor:
     def index(self) -> CodeSearchIndex:
         if self._index is None:
             files = {p: t for p in self.repo.list_files() if (t := self.repo.read_file(p)) is not None}
-            self._index = CodeSearchIndex(files)
+            from .hybrid import build_index
+            self._index = build_index(files)
         return self._index
 
     def run(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
