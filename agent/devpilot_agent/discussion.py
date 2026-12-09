@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 from .llm import LLMClient, LLMError, ToolSpec
-from .models import AgentRun, ReviewComment, ReviewResult
+from .models import AgentRun, DroppedComment, ReviewComment, ReviewResult, SpecialistReport
 from .snippet import MAX_SNIPPET_CHARS
 
 
@@ -27,13 +27,17 @@ class Findings(BaseModel):
     summary: str = Field(max_length=12000)
     comments: list[ReviewComment] = Field(max_length=150)
     agent_runs: list[AgentRun] = Field(default_factory=list, max_length=20)
+    dropped: list[DroppedComment] = Field(default_factory=list)
+    verification_status: str = "not_applicable"
+    warnings: list[str] = Field(default_factory=list)
+    specialist_reports: list[SpecialistReport] = Field(default_factory=list)
 
 
 class PreviewRequest(Source):
     review: Findings
 
     def review_result(self) -> ReviewResult:
-        return ReviewResult(summary=self.review.summary, comments=self.review.comments, agent_runs=self.review.agent_runs)
+        return ReviewResult.model_validate(self.review.model_dump())
 
 
 class ChatTurn(BaseModel):
@@ -60,7 +64,9 @@ CHAT_PROMPT = (
 def discuss(llm: LLMClient, req: ChatRequest) -> str:
     if not req.question.strip():
         raise ValueError("Write a question about the review.")
-    context = req.model_dump(mode="json")
+    # Keep chat context compact; detailed specialist diagnostics remain in history.
+    context = req.model_dump(mode="json", exclude={"review": {"specialist_reports"}})
+    context["review"]["dropped"] = context["review"]["dropped"][:12]
     messages = [{"role": "user", "content": [{"type": "text", "text": json.dumps(context, ensure_ascii=False)}]}]
     response = llm.complete(CHAT_PROMPT, messages, [ANSWER])
     for call in response.tool_calls:

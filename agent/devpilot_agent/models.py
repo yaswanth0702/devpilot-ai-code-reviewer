@@ -55,6 +55,16 @@ class AgentRun(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     tool_calls: int = 0
+    candidates: int = 0
+    filtered: int = 0
+    attempts: list[str] = Field(default_factory=list)
+
+
+class SpecialistReport(BaseModel):
+    role: str
+    summary: str
+    comments: list[ReviewComment] = Field(default_factory=list)
+    dropped: list[DroppedComment] = Field(default_factory=list)
 
 
 class ReviewResult(BaseModel):
@@ -66,3 +76,6 @@ class ReviewResult(BaseModel):
     input_tokens: int = 0
     output_tokens: int = 0
     agent_runs: list[AgentRun] = Field(default_factory=list)
+    verification_status: str = "not_applicable"
+    warnings: list[str] = Field(default_factory=list)
+    specialist_reports: list[SpecialistReport] = Field(default_factory=list)

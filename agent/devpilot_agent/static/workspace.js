@@ -40,6 +40,8 @@ function resetReview() {
   el("chatStatus").textContent = el("count").textContent = "";
   el("summary").textContent = initialSummary;
   el("findings").replaceChildren();
+  el("diagnostics").replaceChildren();
+  el("diagnosticPanel").hidden = true;
   el("diff").replaceChildren();
   el("messages").replaceChildren(node("p", initialChatHelp));
   return version;
@@ -234,12 +236,34 @@ function renderReview(review) {
     if (finding.suggestion) row.append(node("p", finding.suggestion, "suggestion"));
     el("findings").append(row);
   }
+  const diagnostics = el("diagnostics");
+  diagnostics.replaceChildren();
+  const dropped = review.dropped || [];
+  const reports = review.specialist_reports || [];
+  el("diagnosticPanel").hidden = !(dropped.length || reports.length || (review.warnings || []).length);
+  el("diagnosticSummary").textContent = "REVIEW DIAGNOSTICS · " + dropped.length + " filtered/disputed";
+  for (const warning of review.warnings || []) diagnostics.append(node("p", warning, "status"));
+  if (review.verification_status) diagnostics.append(node("p", "Verification: " + review.verification_status, "status"));
+  for (const item of dropped) {
+    const c = item.comment;
+    const row = node("article", "", "finding");
+    row.append(node("small", item.reason + " · " + c.path + ":" + c.line));
+    row.append(node("p", c.body));
+    diagnostics.append(row);
+  }
+  for (const report of reports) {
+    const details = node("details", "");
+    details.append(node("summary", report.role.toUpperCase() + " · " + report.comments.length + " candidates, " + report.dropped.length + " filtered"));
+    details.append(node("p", report.summary));
+    for (const c of report.comments) details.append(node("p", c.path + ":" + c.line + " · " + c.body));
+    diagnostics.append(details);
+  }
   el("preview").hidden = !review.comments.length;
   el("send").disabled = el("question").disabled = false;
   el("messages").replaceChildren(node("p", "What would you like to know about this review?"));
   el("saveConversation").disabled = !workspaceToken;
   for (const run of review.agent_runs || []) {
-    el("agentRuns").append(node("p", run.role.toUpperCase() + " · " + run.provider + " · " + run.seconds + "s · " + (run.input_tokens + run.output_tokens) + " tokens", "status"));
+    el("agentRuns").append(node("p", run.role.toUpperCase() + " · " + run.provider + " · " + run.seconds + "s · " + (run.input_tokens + run.output_tokens) + " tokens" + ((run.attempts || []).length ? " · " + run.attempts.join(", ") : ""), "status"));
   }
 }
 

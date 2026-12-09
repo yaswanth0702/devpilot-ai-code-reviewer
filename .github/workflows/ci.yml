@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, devpilot-v2]
+    branches: [main, devpilot-v2, devpilot-v3]
   pull_request:
 
 jobs:

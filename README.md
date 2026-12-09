@@ -420,3 +420,11 @@ docker-compose.yml
 ## LICENSE
 
 MIT
+
+## DEVPILOT V3 REVIEW RELIABILITY (DEVELOPMENT)
+
+V3 adds bounded per-agent retry budgets, provider/model diagnostics, compact line-local verifier evidence and a 1,200-token verification output limit. The three-provider router attempts each configured provider once per model step and falls back on errors. Default verifier budget is 40 seconds, with a 20-second OpenRouter HTTP timeout and 15-second Gemini/Groq HTTP timeouts. HTTPX timeouts are per transport operation, not a guaranteed wall-clock cancellation; repository retrieval and other stages also affect review latency.
+
+A rejected or unverifiable candidate is explicitly listed in REVIEW DIAGNOSTICS rather than disappearing. Only verified findings feed code fixes or GitHub comments. Saved conversations retain filtered findings, verification state and per-specialist reports. Older saved records cannot recover previously omitted data. Live latency and accuracy improvements require local evaluation; no new accuracy result is claimed.
+
+See [V3 local testing](docs/v3.md).
