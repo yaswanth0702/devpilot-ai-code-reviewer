@@ -139,11 +139,11 @@ def verification_payload(repo, findings):
     candidates = []
     for index, c in enumerate(findings):
         lines = (repo.read_file(c.path) or "").splitlines()
-        first, last = max(1, c.line - 7), min(len(lines), c.line + 7)
-        evidence = "\n".join(f"{n}: {lines[n-1][:240]}" for n in range(first, last + 1))
+        first, last = max(1, c.line - 5), min(len(lines), c.line + 5)
+        evidence = "\n".join(f"{n}: {lines[n-1][:180]}" for n in range(first, last + 1))
         candidates.append({"index": index, "path": c.path, "line": c.line,
                            "severity": c.severity.value, "category": c.category.value,
-                           "claim": c.body[:700], "evidence": evidence[:2600]})
+                           "claim": c.body[:500], "evidence": evidence[:2000]})
     return json.dumps({"findings": candidates}, ensure_ascii=False)
 
 

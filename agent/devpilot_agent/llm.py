@@ -6,6 +6,7 @@ Each provider adapter converts to its own wire format.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -118,6 +119,40 @@ def _post_with_retry(client: httpx.Client, url: str, headers: dict, body: dict, 
     raise LLMError(f"request failed after {retries} attempts: {last}")
 
 
+async def _bounded_post(client: httpx.AsyncClient, url: str, headers: dict, body: dict,
+                        timeout: float, label: str) -> dict:
+    """Cancel a single asynchronous HTTP attempt at the elapsed-time budget."""
+    started = time.monotonic()
+    try:
+        response = await asyncio.wait_for(
+            client.post(url, headers=headers, json=body), timeout=timeout)
+    except (asyncio.TimeoutError, httpx.TransportError) as exc:
+        raise LLMError(f"{label} request timed out or failed after {time.monotonic()-started:.1f}s") from exc
+    if response.status_code >= 400:
+        raise LLMError(f"{label} HTTP {response.status_code}")
+    try:
+        data = response.json()
+    except ValueError as exc:
+        raise LLMError(f"{label} returned invalid JSON") from exc
+    log.info("LLM %s call ok in %.1fs", label, time.monotonic()-started)
+    return data
+
+
+def _bounded_request(url: str, headers: dict, body: dict, deadline: float,
+                     request_timeout: float, label: str, request_guard=None) -> dict:
+    left = min(request_timeout, deadline - time.monotonic())
+    if left <= 0:
+        raise LLMError(f"{label} request budget exhausted")
+    if request_guard:
+        request_guard()
+
+    async def run():
+        async with httpx.AsyncClient(timeout=httpx.Timeout(left)) as client:
+            return await _bounded_post(client, url, headers, body, left, label)
+    # The multi-agent runner and FastAPI sync routes execute in worker threads.
+    return asyncio.run(run())
+
+
 def _retry_after(r: httpx.Response) -> float | None:
     try:
         return min(float(r.headers.get("retry-after", "")), 120.0)
@@ -228,13 +263,15 @@ class OpenAIClient:
             body["reasoning_effort"] = self.reasoning_effort
         if self.output_limit is not None:
             body["max_tokens"] = self.output_limit
-        data = _post_with_retry(
-            self._http,
-            f"{self.base_url}/chat/completions",
-            {"Authorization": f"Bearer {self.api_key}", "content-type": "application/json"},
-            body, retries=self.retries, request_guard=self.request_guard,
-            deadline=self.deadline, request_timeout=self.request_timeout, label=self.label,
-        )
+        url = f"{self.base_url}/chat/completions"
+        headers = {"Authorization": f"Bearer {self.api_key}", "content-type": "application/json"}
+        if self.deadline is not None and self.request_timeout is not None and self.retries == 1:
+            data = _bounded_request(url, headers, body, self.deadline,
+                                    self.request_timeout, self.label, self.request_guard)
+        else:
+            data = _post_with_retry(self._http, url, headers, body,
+                retries=self.retries, request_guard=self.request_guard,
+                deadline=self.deadline, request_timeout=self.request_timeout, label=self.label)
         try:
             choice = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as exc:

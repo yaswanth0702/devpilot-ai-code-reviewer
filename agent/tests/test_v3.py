@@ -80,3 +80,46 @@ def test_retry_budget_does_not_sleep_past_deadline(monkeypatch):
         with pytest.raises(LLMError, match="retry exceeds"):
             _post_with_retry(client, "https://example.test", {}, {}, deadline=time.monotonic()+1)
     assert not sleeps
+
+def test_elapsed_timeout_cancels_slow_response():
+    import asyncio
+    from devpilot_agent.llm import _bounded_post
+
+    async def slow_handler(request):
+        await asyncio.sleep(1)
+        return httpx.Response(200, json={})
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(slow_handler)) as client:
+            with pytest.raises(LLMError, match="timed out"):
+                await _bounded_post(client, "https://example.test", {}, {}, .02, "free-model")
+
+    asyncio.run(check())
+
+
+def test_router_falls_back_without_paid_providers(monkeypatch):
+    import devpilot_agent.multi_agent as ma
+
+    used = []
+    class Client:
+        def __init__(self, provider):
+            self.provider = provider
+            self.model = "fake"
+        def complete(self, system, messages, tools):
+            used.append((self.provider, self.retries, self.request_timeout))
+            if self.provider == "openrouter":
+                raise LLMError("timeout")
+            return LLMResponse(tool_calls=[ToolCall("x", "verify_findings", {"keep": [0]})])
+
+    for key in ma.KEYS.values():
+        monkeypatch.setenv(key, "test-key")
+    monkeypatch.setattr(ma, "make_client", lambda provider, model: Client(provider))
+    router = ma.RoutedClient("openrouter")
+    router.budget_seconds = 40
+    router.output_limit = 1200
+    result = router.complete("verify", [{"role": "user", "content": [{"type": "text", "text": "test"}]}], [ma.VERIFY])
+    assert result.tool_calls[0].input == {"keep": [0]}
+    assert router.provider == "gemini"
+    assert [p[0] for p in used] == ["openrouter", "gemini"]
+    assert all(p[1] == 1 for p in used)
+    assert router.attempts == ["openrouter:failed", "gemini:success"]
