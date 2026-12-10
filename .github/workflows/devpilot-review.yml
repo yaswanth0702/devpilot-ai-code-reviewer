@@ -34,12 +34,36 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # Run only the trusted DevPilot implementation, never code from the PR or push.
+      # V3 beta PRs use the trusted base commit, never the PR head.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'devpilot-v3' && github.event.pull_request.base.sha || github.event.repository.default_branch }}
           persist-credentials: false
-      - uses: ./
+      - name: V3 beta secret check
+        if: github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'devpilot-v3' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [[ -z "$GEMINI_API_KEY" || -z "$GROQ_API_KEY" || -z "$OPENROUTER_API_KEY" ]]; then
+            echo "::error::V3 beta review requires all three repository API secrets."
+            exit 1
+          fi
+      - name: V3 beta multi-agent review
+        if: github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'devpilot-v3' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./
+        with:
+          provider: gemini
+          review-mode: multi
+          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
+          groq-api-key: ${{ secrets.GROQ_API_KEY }}
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          propose-fixes: 'false'
+      - name: Existing default-branch reviewer
+        if: github.event_name != 'pull_request_target' || github.event.pull_request.base.ref != 'devpilot-v3'
+        uses: ./
         with:
           provider: ${{ secrets.GEMINI_API_KEY != '' && 'gemini' || 'mock' }}
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
