@@ -1,4 +1,12 @@
-# DEVPILOT: AI CODE REVIEW AGENT
+# DEVPILOT: GITHUB MULTI-AGENT CODE REVIEW
+
+**V3 is GitHub-first.** DevPilot is a reusable Python/LangGraph agent that automatically reviews GitHub pull requests and main-branch pushes without a persistent server. Gemini coordinates and checks security, Groq reviews bugs and performance in parallel, and OpenRouter verifies findings. The agent posts inline comments and can prepare exact fix proposals for human approval.
+
+Start with the [GitHub agent installation and architecture](docs/github-agent.md). The standalone agent needs only GitHub Actions and the three configured API secrets. The existing browser/CLI and Java gateway remain optional. V3 production configuration is staged on the V3 branch; live validation and release are tracked separately.
+
+The first real V3 integration run on PR #4 detected all three seeded defect types, returned five findings (including one repeated root cause and one contract-dependent finding), and completed its live job in 44 seconds with 10,367 reported tokens. This is one synthetic PR, not a general accuracy claim. Subsequent changes target the duplicate and contract issues.
+
+## HISTORICAL V2 NOTES
 
 ## DEVPILOT V2 (EXPERIMENTAL BRANCH)
 
