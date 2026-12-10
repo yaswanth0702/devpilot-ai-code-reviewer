@@ -1,4 +1,4 @@
-"""End-to-end test of GitHub Action mode against the fake GitHub API in scripts/fake_github.py."""
+"""End-to-end test of GitHub Action mode against the fake GitHub API in agent/tests/fixtures/fake_github.py."""
 import importlib.util
 import json
 import pathlib
@@ -15,7 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def _fake_github():
-    spec = importlib.util.spec_from_file_location("fake_github", ROOT / "scripts" / "fake_github.py")
+    spec = importlib.util.spec_from_file_location("fake_github", pathlib.Path(__file__).parent / "fixtures" / "fake_github.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.REVIEWS.clear()
@@ -185,7 +185,7 @@ def test_multi_agent_action_posts_verified_pr_review(tmp_path, monkeypatch):
         event.write_text(json.dumps({"pull_request": {"number": 42, "draft": False}}))
         for key, value in {"GITHUB_EVENT_PATH": str(event), "GITHUB_EVENT_NAME": "pull_request",
                            "GITHUB_TOKEN": "fake", "GITHUB_REPOSITORY": "yaswanth0702/demo",
-                           "DEVPILOT_MODE": "multi", "DEVPILOT_PROPOSE_FIXES": "false"}.items():
+                           "DEVPILOT_MODE": "multi", "DEVPILOT_REQUIRE_ALL_PROVIDERS": "false", "DEVPILOT_PROPOSE_FIXES": "false"}.items():
             monkeypatch.setenv(key, value)
         assert github_action.main() == 0
         [review] = mod.REVIEWS
