@@ -53,8 +53,14 @@ def summarize(rows):
     p = tp/(tp+fp) if tp+fp else 0
     r = tp/(tp+fn) if tp+fn else 0
     clean = [r for r in ok if r["clean"]]
+    # A case is correct only if every labeled location is matched and no extra finding is posted.
+    correct = sum(row["fp"] == 0 and row["fn"] == 0 for row in ok)
     latency = sorted(r["seconds"] for r in ok)
     return {"attempted": len(rows), "completed": len(ok), "errors": len(rows)-len(ok),
+            "correct_cases": correct,
+            "case_accuracy": correct/len(ok) if ok else None,
+            "correct_review_rate": correct/len(rows) if rows else None,
+            "completion_rate": len(ok)/len(rows) if rows else None,
             "precision": p, "recall": r, "f1": 2*p*r/(p+r) if p+r else 0,
             "category_accuracy": sum(r["category_correct"] for r in ok)/tp if tp else 0,
             "clean_false_positive_rate": sum(r["fp"] > 0 for r in clean)/len(clean) if clean else None,

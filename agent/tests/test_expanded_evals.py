@@ -29,3 +29,20 @@ def test_scale_dataset_labels_and_uniqueness():
     assert len({(c["language"], c["after"]) for c in SCALE_CASES}) == 10_000
     assert sum(bool(c["expected"]) for c in SCALE_CASES) == 7_000
     assert Counter(c["language"] for c in SCALE_CASES) == {k: v * 10 for k,v in COUNTS.items()}
+
+
+def test_case_accuracy_accounts_for_extra_findings_and_incomplete_reviews():
+    from evals.run_expanded import summarize
+    def row(clean, tp, fp, fn):
+        return dict(status="ok", clean=clean, tp=tp, fp=fp, fn=fn,
+                    category_correct=tp, seconds=1, tokens=0)
+    rows = [row(False, 1, 0, 0) for _ in range(5)] + [row(True, 0, 0, 0) for _ in range(2)]
+    rows += [row(True, 0, 1, 0)] + [{"status": "error"} for _ in range(4)]
+    report = summarize(rows)
+    assert report["correct_cases"] == 7
+    assert report["case_accuracy"] == 7 / 8
+    assert report["correct_review_rate"] == 7 / 12
+    assert report["completion_rate"] == 8 / 12
+    assert summarize([row(False, 1, 1, 0), row(False, 0, 0, 1)])["case_accuracy"] == 0
+    assert summarize([{"status": "error"}])["case_accuracy"] is None
+    assert summarize([])["correct_review_rate"] is None

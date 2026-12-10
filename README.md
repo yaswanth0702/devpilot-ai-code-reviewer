@@ -45,13 +45,18 @@ Both Python 3.10 and 3.12 CI jobs passed. The graph simulation ran on Python 3.1
 | Live benchmark attempts | 12 |
 | Completed | 8 |
 | Errors | 4 |
+| Correct cases (location match, no extra findings) | 7 / 8 completed |
+| **Case-level location accuracy (completed only)** | **87.5%** |
+| Correct review rate across all attempts (errors count as unsuccessful) | 58.3% (7 / 12) |
+| Completion rate | 66.7% (8 / 12) |
+| Defect category accuracy (matched findings) | 80% |
 | Location precision (completed cases only) | 83.3% |
 | Location recall (completed cases only) | 100% |
 | Location F1 (completed cases only) | 90.9% |
 | Live smoke latency | 15.39 s |
 | Live smoke tokens | 7,229 |
 
-The location-based scores use a ±2-line tolerance and exclude four incomplete reviews. Provider HTTP 429/503/400 responses have occurred. The small synthetic sample does not establish production accuracy or availability.
+Case accuracy requires all expected defect locations to match within ±2 lines, without extra findings. Five completed defective cases were correctly localized; two of three completed clean cases had no findings. Category correctness is scored separately. The location-based scores exclude four incomplete reviews; the all-attempt correct review rate includes them. Provider HTTP 429/503/400 responses have occurred. The small synthetic sample does not establish production accuracy or availability.
 
 Evidence: [live benchmark run](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48484392503) · [live smoke run](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483651135).
 
