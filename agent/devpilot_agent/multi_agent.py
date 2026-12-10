@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import operator
+import re
 import os
 import threading
 import time
@@ -54,6 +55,26 @@ def _guard(provider: str) -> None:
         if limit < 1 or _request_counts[provider] >= limit:
             raise LLMError(f"{provider} process request budget exhausted")
         _request_counts[provider] += 1
+
+
+def failure_reason(exc: Exception) -> str:
+    """Report only classified failures, never API keys, URLs or raw response bodies."""
+    message = str(exc)
+    status = re.search(r"\bHTTP ([1-5][0-9]{2})\b", message)
+    if status:
+        return "HTTP " + status.group(1)
+    lower = message.lower()
+    if "timed out" in lower or "timeout" in lower:
+        return "timeout"
+    if "budget" in lower:
+        return "budget exhausted"
+    if "required tool" in lower or "tool submission" in lower:
+        return "missing tool submission"
+    if "free model" in lower:
+        return "non-free model rejected"
+    if "no usable completion" in lower or "invalid json" in lower:
+        return "invalid response"
+    return type(exc).__name__
 
 
 class RoutedClient:
@@ -107,9 +128,12 @@ class RoutedClient:
                 self.tool_calls += len(response.tool_calls)
                 return response
             except (LLMError, ValueError, KeyError, TypeError) as exc:
-                errors.append(f"{name}: {type(exc).__name__}")
+                reason = failure_reason(exc)
+                errors.append(f"{name}: {reason}")
                 self.attempts.append(f"{name}:failed")
-                log.warning("Provider %s failed (%s); trying configured fallback", name, type(exc).__name__)
+                log.warning("Provider %s failed (%s); trying configured fallback", name, reason)
+        if not errors:
+            raise LLMError("No configured Gemini, Groq or OpenRouter API keys")
         raise LLMError("No configured provider could complete the request (" + ", ".join(errors) + ")")
 
 

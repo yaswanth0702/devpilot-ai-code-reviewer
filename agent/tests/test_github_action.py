@@ -149,3 +149,68 @@ def test_docs_only_push_is_skipped(tmp_path, monkeypatch, capsys):
         assert len(mod.COMMIT_COMMENTS) == 1
     finally:
         server.shutdown()
+
+
+def test_multi_agent_action_posts_verified_pr_review(tmp_path, monkeypatch):
+    from devpilot_agent.llm import LLMResponse, ToolCall
+    from devpilot_agent import multi_agent
+
+    class FakeClient:
+        def __init__(self, provider):
+            self.provider = provider
+            self.model = "fake"
+
+        def complete(self, system, messages, tools):
+            names = {tool.name for tool in tools}
+            if names == {"submit_plan"}:
+                name, data = "submit_plan", {"focus": "SQL injection"}
+            elif names == {"verify_findings"}:
+                name, data = "verify_findings", {"keep": [0]}
+            else:
+                name, data = "submit_review", {"summary": "reviewed", "comments": [{
+                    "path": "app/users.py", "line": 3, "severity": "critical",
+                    "category": "security", "body": "SQL injection through concatenated input.",
+                    "confidence": 0.95}]}
+            return LLMResponse(tool_calls=[ToolCall("call", name, data)])
+
+    # Run the actual LangGraph graph and GitHub Action entry point; only external
+    # services are substituted with deterministic fixtures.
+    original = multi_agent.MultiAgentReview
+    monkeypatch.setattr(multi_agent, "MultiAgentReview",
+                        lambda cfg: original(cfg, client_factory=FakeClient))
+    mod, server = _fake_github()
+    try:
+        monkeypatch.setattr(GitHubRepo, "API", f"http://127.0.0.1:{server.server_port}")
+        event = tmp_path / "event.json"
+        event.write_text(json.dumps({"pull_request": {"number": 42, "draft": False}}))
+        for key, value in {"GITHUB_EVENT_PATH": str(event), "GITHUB_EVENT_NAME": "pull_request",
+                           "GITHUB_TOKEN": "fake", "GITHUB_REPOSITORY": "yaswanth0702/demo",
+                           "DEVPILOT_MODE": "multi", "DEVPILOT_PROPOSE_FIXES": "false"}.items():
+            monkeypatch.setenv(key, value)
+        assert github_action.main() == 0
+        [review] = mod.REVIEWS
+        assert review["event"] == "COMMENT"
+        [comment] = review["comments"]
+        assert (comment["path"], comment["line"]) == ("app/users.py", 3)
+        assert "SQL injection" in comment["body"]
+        assert "**Verification:** verified" in review["body"]
+        assert all(role in review["body"] for role in
+                   ("orchestrator", "security", "bug", "performance", "verification"))
+    finally:
+        server.shutdown()
+
+
+def test_unavailable_verification_does_not_report_clean_or_pass():
+    result = ReviewResult(summary="Verification did not complete.", comments=[],
+                          verification_status="unavailable", warnings=["Manual review needed."])
+    summary = github_action.format_summary(result, "multi")
+    assert "No verified findings" in summary
+    assert "No issues found" not in summary
+    assert github_action._finish(result, "multi") == 2
+
+
+def test_provider_diagnostics_do_not_echo_raw_secrets():
+    from devpilot_agent.llm import LLMError
+    from devpilot_agent.multi_agent import failure_reason
+    assert failure_reason(LLMError("HTTP 401: secret-token")) == "HTTP 401"
+    assert failure_reason(LLMError("provider request timed out")) == "timeout"
