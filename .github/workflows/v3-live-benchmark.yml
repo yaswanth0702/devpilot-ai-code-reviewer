@@ -1,0 +1,39 @@
+name: V3 live benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    if: github.ref == 'refs/heads/devpilot-v3' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install agent
+        working-directory: agent
+        run: pip install -e .
+      - name: Evaluate 12 labeled synthetic cases
+        working-directory: agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEVPILOT_GEMINI_DAILY_LIMIT: '50'
+          DEVPILOT_GROQ_DAILY_LIMIT: '65'
+          DEVPILOT_OPENROUTER_DAILY_LIMIT: '20'
+        run: python -m evals.github_live_benchmark /tmp/devpilot-live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-stratified-report
+          path: /tmp/devpilot-live/report.json
+          if-no-files-found: error

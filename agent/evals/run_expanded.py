@@ -14,7 +14,7 @@ from devpilot_agent.llm import make_client
 from devpilot_agent.multi_agent import MultiAgentReview, _guard
 from devpilot_agent.repo import InMemoryRepo
 
-from .expanded_cases import CASES
+from .expanded_cases import CASES, SCALE_CASES
 from .run_eval import build_diff, score_case
 
 
@@ -30,13 +30,21 @@ def evaluate(case, mode, provider, model):
             agent = ReviewAgent(llm)
         diff = build_diff(case["path"], case["before"], case["after"])
         result = agent.review(InMemoryRepo(diff, {case["path"]: case["after"]}))
+        if result.verification_status == "unavailable":
+            return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
+                    "status": "error", "error_type": "VerificationUnavailable",
+                    "seconds": time.monotonic()-started, "expected": case["expected"],
+                    "review": result.model_dump(mode="json")}
         return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
                 "status": "ok", **score_case(case, result.comments), "seconds": time.monotonic()-started,
                 "tokens": result.input_tokens+result.output_tokens,
+                "expected": case["expected"], "review": result.model_dump(mode="json"),
                 "agent_runs": [r.model_dump(mode="json") for r in result.agent_runs]}
     except Exception as exc:
+        from devpilot_agent.multi_agent import failure_reason
         return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
-                "status": "error", "error_type": type(exc).__name__, "seconds": time.monotonic()-started}
+                "status": "error", "error_type": type(exc).__name__, "reason": failure_reason(exc),
+                "expected": case["expected"], "seconds": time.monotonic()-started}
 
 
 def summarize(rows):
@@ -55,14 +63,15 @@ def summarize(rows):
             "tokens": sum(r["tokens"] for r in ok)}
 
 
-def run(out: Path, mode="single", provider="mock", model=None, limit=1000, workers=2, retry_errors=False):
-    if not 1 <= limit <= len(CASES) or not 1 <= workers <= 8:
-        raise ValueError("limit must be 1..1000 and workers 1..8")
+def run(out: Path, mode="single", provider="mock", model=None, limit=1000, workers=2, retry_errors=False, scale=False):
+    corpus = SCALE_CASES if scale else CASES
+    if not 1 <= limit <= len(corpus) or not 1 <= workers <= 8:
+        raise ValueError(f"limit must be 1..{len(corpus)} and workers 1..8")
     if mode == "multi" and provider == "mock":
         raise ValueError("Multi-agent live evaluation requires real provider keys; mock is not a real LLM.")
     # Interleave languages and clean/defective examples in small smoke runs.
     import random
-    cases = list(CASES)
+    cases = list(corpus)
     random.Random(42).shuffle(cases)
     cases = cases[:limit]
     fingerprint = hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
@@ -102,7 +111,8 @@ if __name__ == "__main__":
     parser.add_argument("--limit", type=int, default=1000)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--retry-errors", action="store_true")
+    parser.add_argument("--scale", action="store_true", help="Use the 10,000-case synthetic corpus")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    report = run(args.out, args.mode, args.provider, args.model, args.limit, args.workers, args.retry_errors)
+    report = run(args.out, args.mode, args.provider, args.model, args.limit, args.workers, args.retry_errors, args.scale)
     print(json.dumps({k:v for k,v in report.items() if k != "rows"}, indent=2))

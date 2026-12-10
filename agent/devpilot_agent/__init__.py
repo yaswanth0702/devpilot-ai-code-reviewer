@@ -1,3 +1,3 @@
-"""DevPilot agent service: an LLM agent that reviews pull requests."""
+"""DevPilot: GitHub-first multi-agent code review."""
 
-__version__ = "1.1.0"
+__version__ = "3.0.0"

@@ -40,19 +40,48 @@ def preview(path: str, original: str, updated: str) -> str:
                    for line in lines)
 
 
+# Automatic patch proposals deliberately exclude speculative performance or
+# maintainability refactors. Those remain review comments for a human.
+PATCH_CATEGORIES = {"bug", "security", "error_handling", "concurrency"}
+
+
+def scoped_patch(original: str, updated: str, comments, radius: int = 3) -> bool:
+    """Reject changes outside the immediate vicinity of eligible findings.
+
+    This is a conservative text-scope check, not a proof of semantic correctness.
+    No proposed source is executed by the reviewer.
+    """
+    allowed = {n for c in comments for n in range(max(1, c.line - radius), c.line + radius + 1)}
+    matcher = difflib.SequenceMatcher(None, original.splitlines(), updated.splitlines(), autojunk=False)
+    for kind, start, end, _, _ in matcher.get_opcodes():
+        if kind == "equal":
+            continue
+        affected = range(start + 1, end + 1) if start != end else (max(1, start), start + 1)
+        if not all(n in allowed for n in affected):
+            return False
+    return True
+
+
 def prepare(folder, repository, branch, head, pr, repo, llm, result):
     """Only propose edits to source files with comments kept by the verifier."""
+    from .multi_agent import RoutedClient
+    multi = isinstance(llm, RoutedClient)
     groups = {}
     for comment in result.comments:
-        if editable(comment.path):
+        if editable(comment.path) and (not multi or comment.category.value in PATCH_CATEGORIES):
             groups.setdefault(comment.path, []).append(comment)
     files, patches = {}, []
     for path, comments in sorted(groups.items())[:MAX_FILES]:
         source = repo.read_file(path)
         if source is None or len(source) > MAX_SNIPPET_CHARS or "\0" in source:
             continue
-        updated, _, _ = fix_code(llm, source, path, result.model_copy(update={"comments": comments}))
+        # Routed clients hold a per-role deadline. Give each proposed file its own
+        # bounded fix request rather than reusing the previous file's expired budget.
+        fix_client = RoutedClient("gemini") if multi else llm
+        updated, _, _ = fix_code(fix_client, source, path, result.model_copy(update={"comments": comments}))
         if updated == source or len(updated) > MAX_SNIPPET_CHARS or "\0" in updated:
+            continue
+        if multi and not scoped_patch(source, updated, comments):
             continue
         files[path] = {"blob": blob_id(source), "code": updated}
         patches.append(preview(path, source, updated))
@@ -87,9 +116,10 @@ def approval_note(event_pr, head, branch, target, agent, result):
         out.write("has_proposal=true\n")
     run = os.environ["GITHUB_RUN_ID"]
     url = f'{os.getenv("GITHUB_SERVER_URL", "https://github.com")}/{repository}/actions/runs/{run}'
+    workflow_name = os.getenv("DEVPILOT_APPROVAL_WORKFLOW_NAME", "DevPilot review")
     return (f"\n\n**Approve a fix** · Open [review run {run}]({url}), download "
             "`devpilot-proposal`, and inspect `preview.diff`. To apply those exact edits, choose "
-            "**Actions → DevPilot review → Run workflow** on the default branch, select `approve`, "
+            f"**Actions → {workflow_name} → Run workflow** on the default branch, select `approve`, "
             f"and enter run ID `{run}` and proposal SHA-256 `{digest}`. This opens a fix pull request.")
 
 
@@ -151,6 +181,10 @@ class Approver:
             or not m["branch"] or m["branch"].startswith("devpilot/fix-")
             or not isinstance(m["files"], dict) or not 0 < len(m["files"]) <= MAX_FILES):
             raise ApprovalError("Proposal does not match the expected repository or format")
+        if os.getenv("DEVPILOT_APPROVAL_TEST_ONLY", "false") == "true" and (
+                m["branch"] != "devpilot-v3-integration-test" or m["pr"] != 4
+                or set(m["files"]) != {"integration-fixtures/seeded_review.py"}):
+            raise ApprovalError("Test approval is limited to the isolated synthetic fixture")
         self.verify_head(m)
         head = m["head"]
         tree = self.get("/git/commits/" + head)["tree"]["sha"]

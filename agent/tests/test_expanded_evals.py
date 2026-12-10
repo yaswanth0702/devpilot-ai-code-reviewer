@@ -21,3 +21,11 @@ def test_offline_checkpoint_resume(tmp_path):
     b = run(tmp_path, limit=8, workers=2)
     assert a == b
     assert len((tmp_path/"checkpoint.jsonl").read_text().splitlines()) == 8
+
+
+def test_scale_dataset_labels_and_uniqueness():
+    from evals.expanded_cases import SCALE_CASES
+    assert len(SCALE_CASES) == len({c["id"] for c in SCALE_CASES}) == 10_000
+    assert len({(c["language"], c["after"]) for c in SCALE_CASES}) == 10_000
+    assert sum(bool(c["expected"]) for c in SCALE_CASES) == 7_000
+    assert Counter(c["language"] for c in SCALE_CASES) == {k: v * 10 for k,v in COUNTS.items()}

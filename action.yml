@@ -1,5 +1,5 @@
 name: DevPilot AI Code Review
-description: An LLM agent that reviews pull requests and posts inline comments with suggested fixes.
+description: LangGraph multi-agent code review with verified GitHub comments and approval-gated patches.
 author: Yaswanth Podapati
 branding:
   icon: eye
@@ -10,8 +10,8 @@ inputs:
     description: "LLM provider: gemini, groq, openrouter, anthropic, openai or mock"
     default: gemini
   review-mode:
-    description: "single or multi (requires configured free-tier API keys)"
-    default: single
+    description: "Multi-agent production mode; single is used only with the offline mock test provider"
+    default: multi
   groq-api-key:
     description: Groq API key (repository secret)
     default: ""
@@ -82,6 +82,7 @@ runs:
         DEVPILOT_FAIL_ON_CRITICAL: ${{ inputs.fail-on-critical }}
         DEVPILOT_REVIEW_FILES: ${{ inputs.review-files }}
         DEVPILOT_TIMEOUT: "180"
+        DEVPILOT_REPORT_PATH: ${{ runner.temp }}/devpilot-review/report.json
         GEMINI_API_KEY: ${{ inputs.gemini-api-key }}
         ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
         OPENAI_API_KEY: ${{ inputs.openai-api-key }}
@@ -94,4 +95,13 @@ runs:
         path: ${{ runner.temp }}/devpilot-proposal/
         retention-days: 7
         if-no-files-found: error
+        overwrite: true
+    - name: Save structured review report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: devpilot-review-report
+        path: ${{ runner.temp }}/devpilot-review/report.json
+        retention-days: 7
+        if-no-files-found: ignore
         overwrite: true

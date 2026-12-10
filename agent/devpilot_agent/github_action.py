@@ -20,7 +20,7 @@ from .agent import IncompleteReviewError, ReviewAgent
 from .github_baseline import baseline
 from .github_fixes import Approver, ApprovalError, approval_note
 from .diff_parser import filter_code_diff
-from .llm import make_client
+from .llm import LLMError, make_client
 from .models import ReviewComment, ReviewResult
 from .repo import GitHubCommitRepo, GitHubRepo
 from .verifier import VerifierConfig
@@ -39,7 +39,27 @@ def format_comment(c: ReviewComment) -> str:
 def format_summary(r: ReviewResult, model: str) -> str:
     lines = [MARKER, "### 🤖 DevPilot review", "", r.summary, ""]
     if not r.comments:
-        lines.append("No issues found in the changed lines.")
+        if r.warnings or r.dropped or r.verification_status in {"unavailable", "disputed"}:
+            lines.append("No verified findings. This does not establish that the changed code is clean.")
+        else:
+            lines.append("No issues found in the changed lines.")
+    if r.agent_runs:
+        lines += ["", f"**Verification:** {r.verification_status}",
+                  f"**Tokens:** {r.input_tokens} input / {r.output_tokens} output",
+                  "", "| Role | Provider | Seconds | Tool calls |",
+                  "| --- | --- | ---: | ---: |"]
+        for run in r.agent_runs:
+            lines.append(f"| {run.role} | {run.provider} | {run.seconds:.2f} | {run.tool_calls} |")
+        lines += ["", "**Provider attempts**"]
+        for run in r.agent_runs:
+            if run.attempts:
+                lines.append(f"- {run.role}: " + ", ".join(run.attempts))
+    if r.warnings:
+        lines += ["", "**Review warnings**", *("- " + warning for warning in r.warnings)]
+    if r.dropped and r.agent_runs:
+        lines += ["", "**Unverified or filtered candidates (not inline comments)**"]
+        for item in r.dropped[:20]:
+            lines.append(f"- `{item.comment.path}:{item.comment.line}`: {item.reason}")
     lines.append(
         f"<sub>{len(r.comments)} comment(s) · {len(r.dropped)} filtered by verifier · "
         f"{r.tool_calls} tool calls · model `{model}`</sub>"
@@ -87,8 +107,15 @@ def _api_client(token: str) -> httpx.Client:
 
 def _make_agent():
     provider = os.getenv("DEVPILOT_PROVIDER", "gemini")
-    if os.getenv("DEVPILOT_MODE", "single") == "multi":
-        from .multi_agent import MultiAgentReview
+    # The GitHub product always runs the LangGraph pipeline. Mock single-agent
+    # execution is retained solely as a deterministic test adapter.
+    if provider != "mock" or os.getenv("DEVPILOT_MODE") == "multi":
+        from .multi_agent import MultiAgentReview, KEYS
+        if os.getenv("DEVPILOT_REQUIRE_ALL_PROVIDERS", "true") == "true":
+            missing = [key for key in KEYS.values() if not os.getenv(key)]
+            if missing:
+                print("Missing repository secrets: " + ", ".join(missing), file=sys.stderr)
+                raise LLMError("Required provider keys missing")
         agent = MultiAgentReview(VerifierConfig(min_confidence=float(os.getenv("DEVPILOT_MIN_CONFIDENCE", "0.5"))))
         return agent, "multi", "gemini/groq/openrouter"
     llm = make_client(provider, os.getenv("DEVPILOT_MODEL") or None)
@@ -131,10 +158,18 @@ def _code_only(target):
 
 
 def _finish(result: ReviewResult, model: str) -> int:
+    report_path = os.getenv("DEVPILOT_REPORT_PATH")
+    if report_path:
+        path = Path(report_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
     summary_file = os.getenv("GITHUB_STEP_SUMMARY")
     if summary_file:
         with open(summary_file, "a") as f:
             f.write(format_summary(result, model) + "\n")
+    if result.verification_status == "unavailable":
+        print("Review incomplete: verification unavailable.", file=sys.stderr)
+        return 2
     if os.getenv("DEVPILOT_FAIL_ON_CRITICAL", "false") == "true" and any(c.severity.value == "critical" for c in result.comments):
         print("Critical issue found; failing the check (fail-on-critical is on).")
         return 1
@@ -208,6 +243,11 @@ def main() -> int:
         return _run()
     except IncompleteReviewError as exc:
         print(str(exc), file=sys.stderr)
+        return 2
+    except LLMError as exc:
+        # RoutedClient only logs classified provider errors. Never echo raw provider bodies.
+        from .multi_agent import failure_reason
+        print("Review incomplete: " + failure_reason(exc) + ". See provider diagnostics above.", file=sys.stderr)
         return 2
 
 

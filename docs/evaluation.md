@@ -1,0 +1,17 @@
+# EVALUATION
+
+The generator in agent/evals/expanded_cases.py produces 1,000 labeled synthetic examples from 22 defect templates. It includes 250 Python, 250 Java, 150 JavaScript, 150 TypeScript, 100 Go and 100 SQL cases; 700 contain a labeled defect and 300 are labeled clean.
+
+The offline benchmark executes the rule-based mock adapter and validates the evaluation harness. It does not measure live model accuracy.
+
+The recorded live stratified run [48484392503](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48484392503) attempted 12 cases: 8 completed, 4 errored. On completed cases only, location-based precision was 83.3%, recall 100%, and F1 90.9%. Location tolerance is ±2 lines; category correctness is separately measured. Errors are not clean results and must be reported alongside metrics. The corpus is synthetic and small, not a real-world production benchmark.
+
+Run V3 live benchmark manually through GitHub Actions. It writes the expected labels, actual full structured review, specialist reports, filtered findings, suggested fixes, verification state, latency and token counters into a downloadable JSON artifact. Failures have classified diagnostics; no raw provider error bodies are stored. An unavailable verifier counts as an error. The existing expanded benchmark runner supports checkpoints, but account-wide quota tracking and cross-run resumption are not implemented.
+
+For stronger evidence, add independently collected multi-file defects and clean cases, audit labels, and increase live sample size in quota-aware batches.
+
+## SCALE VALIDATION
+
+The optional 10,000-case corpus retains the same six languages and 22 defect templates; it expands parameterized samples rather than adding independent defect families. CI runs it using the deterministic mock adapter. The scripted load harness runs the actual LangGraph graph with provider substitutes and 20 simultaneous review starts per wave, 100 reviews total. The scripted outcomes intentionally test duplicate filtering, invalid file paths, empty reviews, disputed findings, verifier failures and cross-review isolation. They do not measure LLM accuracy or provider throughput. Live evaluations remain quota-limited and separate.
+
+Recorded CI [48486909807](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48486909807): 83 tests passed on Python 3.10 and 3.12; all 10,000 mock cases completed on both; 100 scripted graph reviews completed with 20 concurrent workers. The simulation's p95 was 0.569 seconds and wall time 1.108 seconds on that runner; these do not represent live LLM throughput.

@@ -197,3 +197,30 @@ def test_action_dispatch_applies_selected_patch_without_model(artifact, monkeypa
         return gh.api(request)
     monkeypatch.setattr(action, "_api_client", lambda _: httpx.Client(transport=httpx.MockTransport(handler)))
     assert action.main() == 0 and gh.pr is not None
+
+
+def test_multi_fix_scope_excludes_unrelated_rewrite():
+    comment = ReviewComment(path="a.py", line=2, severity="major", category="bug", body="Invalid input")
+    source = "def a():\n    return 0\n" + "# unchanged\n" * 10 + "def b():\n    return 1\n"
+    assert fixes.scoped_patch(source, source.replace("return 0", "return 2"), [comment])
+    assert not fixes.scoped_patch(source, source.replace("return 1", "return 3"), [comment])
+
+
+def test_multi_agent_does_not_patch_performance_only(tmp_path, monkeypatch):
+    from devpilot_agent.multi_agent import RoutedClient
+    repo = InMemoryRepo("", {"a.py": "print(1)\n"})
+    comment = ReviewComment(path="a.py", line=1, severity="major", category="performance",
+                            body="Potential performance issue")
+    def unexpected(*args):
+        raise AssertionError("A performance-only finding must not trigger a model fix")
+    monkeypatch.setattr(fixes, "fix_code", unexpected)
+    assert fixes.prepare(tmp_path, "o/r", "work", "a"*40, 7, repo, RoutedClient("gemini"),
+                         ReviewResult(summary="", comments=[comment])) == ""
+
+
+def test_test_approval_cannot_modify_real_branch(artifact, monkeypatch):
+    gh, service, folder, digest = artifact
+    monkeypatch.setenv("DEVPILOT_APPROVAL_TEST_ONLY", "true")
+    with pytest.raises(fixes.ApprovalError, match="isolated synthetic fixture"):
+        service.apply(folder, digest, ["alice"])
+    assert gh.writes == []

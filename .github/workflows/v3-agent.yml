@@ -1,0 +1,77 @@
+name: V3 standalone agent
+
+# Only trusted branch pushes; do not execute pull request code with provider secrets.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline:
+    if: (github.ref == 'refs/heads/devpilot-v3' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python agent
+        working-directory: agent
+        run: pip install -e '.[dev]'
+      - name: Multi-agent graph and GitHub API integration
+        working-directory: agent
+        run: pytest -q tests/test_multi_agent.py tests/test_v3.py tests/test_github_action.py tests/test_verifier.py tests/test_github_fixes.py
+
+  live:
+    if: (github.ref == 'refs/heads/devpilot-v3' || github.ref == 'refs/heads/main')
+    needs: offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check API secret availability
+        id: keys
+        shell: bash
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          if [[ -n "$GEMINI_API_KEY" && -n "$GROQ_API_KEY" && -n "$OPENROUTER_API_KEY" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Live smoke skipped: configure all three API keys in repository Actions secrets."
+            echo "Live smoke NOT RUN: missing one or more API secrets." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          python-version: '3.12'
+      - name: Install Python agent
+        if: steps.keys.outputs.ready == 'true'
+        working-directory: agent
+        run: pip install -e .
+      - name: Live synthetic review
+        if: steps.keys.outputs.ready == 'true'
+        working-directory: agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEVPILOT_MODE: multi
+          DEVPILOT_GEMINI_DAILY_LIMIT: '12'
+          DEVPILOT_GROQ_DAILY_LIMIT: '18'
+          DEVPILOT_OPENROUTER_DAILY_LIMIT: '6'
+        run: python -m evals.github_multi_smoke

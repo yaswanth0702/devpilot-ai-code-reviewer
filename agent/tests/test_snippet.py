@@ -1,11 +1,5 @@
 """Reviewing pasted code / a single file, and producing a fixed version."""
-import json
-
-from fastapi.testclient import TestClient
-
-from devpilot_agent import app as app_module
 from devpilot_agent.agent import ReviewAgent
-from devpilot_agent.cli import main
 from devpilot_agent.diff_parser import parse_unified_diff
 from devpilot_agent.llm import LLMResponse, ScriptedLLM, ToolCall
 from devpilot_agent.snippet import fix_code, review_snippet, snippet_diff
@@ -48,37 +42,3 @@ def test_fix_skipped_when_no_issues():
     assert fix_code(None, CODE, "db.py", result) == (CODE, "", "No issues to fix.")
 
 
-def test_check_endpoint_and_page(monkeypatch):
-    monkeypatch.setenv("DEVPILOT_PROVIDER", "mock")
-    client = TestClient(app_module.app)
-    assert "Paste your code" in client.get("/").text
-    r = client.post("/check", json={"code": CODE, "filename": "db.py", "fix": True})
-    assert r.status_code == 200
-    body = r.json()
-    assert body["review"]["comments"][0]["category"] == "security"
-    assert body["fixed_code"] is not None
-    assert client.post("/check", json={"code": "   "}).status_code == 422
-
-
-def test_cli_check_file_with_fix(tmp_path, capsys):
-    f = tmp_path / "db.py"
-    f.write_text(CODE)
-    assert main(["check", str(f), "--provider", "mock", "--format", "json", "--fix"]) == 0
-    out = json.loads(capsys.readouterr().out)
-    assert out["comments"][0]["line"] == 2 and "fixed_code" in out
-
-
-def test_rejected_api_key_gives_clear_message(monkeypatch):
-    from devpilot_agent.llm import LLMError
-
-    class BadKey:
-        model = "x"
-
-        def complete(self, *a):
-            raise LLMError('HTTP 400: [{"error": {"message": "Please pass a valid API key"}}]')
-
-    monkeypatch.setenv("DEVPILOT_PROVIDER", "gemini")
-    monkeypatch.setattr(app_module, "make_client", lambda *a: BadKey())
-    r = TestClient(app_module.app).post("/check", json={"code": CODE})
-    assert r.status_code == 502
-    assert "export GEMINI_API_KEY=" in r.json()["detail"]

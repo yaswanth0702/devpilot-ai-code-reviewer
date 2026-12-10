@@ -71,9 +71,12 @@ TEMPLATES = {
 }
 
 
-def generate_cases() -> list[dict]:
+def generate_cases(multiplier: int = 1) -> list[dict]:
+    if not 1 <= multiplier <= 10:
+        raise ValueError("multiplier must be 1..10")
     cases = []
-    for language, count in COUNTS.items():
+    for language, base_count in COUNTS.items():
+        count = base_count * multiplier
         templates = TEMPLATES[language]
         for i in range(count):
             defective = i < count * 7 // 10
@@ -91,3 +94,5 @@ def generate_cases() -> list[dict]:
 
 
 CASES = generate_cases()
+
+SCALE_CASES = generate_cases(10)
