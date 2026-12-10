@@ -33,14 +33,18 @@ def evaluate(case, mode, provider, model):
         if result.verification_status == "unavailable":
             return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
                     "status": "error", "error_type": "VerificationUnavailable",
-                    "seconds": time.monotonic()-started}
+                    "seconds": time.monotonic()-started, "expected": case["expected"],
+                    "review": result.model_dump(mode="json")}
         return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
                 "status": "ok", **score_case(case, result.comments), "seconds": time.monotonic()-started,
                 "tokens": result.input_tokens+result.output_tokens,
+                "expected": case["expected"], "review": result.model_dump(mode="json"),
                 "agent_runs": [r.model_dump(mode="json") for r in result.agent_runs]}
     except Exception as exc:
+        from devpilot_agent.multi_agent import failure_reason
         return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
-                "status": "error", "error_type": type(exc).__name__, "seconds": time.monotonic()-started}
+                "status": "error", "error_type": type(exc).__name__, "reason": failure_reason(exc),
+                "expected": case["expected"], "seconds": time.monotonic()-started}
 
 
 def summarize(rows):

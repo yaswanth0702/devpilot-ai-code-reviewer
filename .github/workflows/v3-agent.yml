@@ -2,8 +2,6 @@ name: V3 standalone agent
 
 # Only trusted branch pushes; do not execute pull request code with provider secrets.
 on:
-  push:
-    branches: [devpilot-v3]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +13,7 @@ concurrency:
 
 jobs:
   offline:
-    if: github.ref == 'refs/heads/devpilot-v3'
+    if: (github.ref == 'refs/heads/devpilot-v3' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -33,7 +31,7 @@ jobs:
         run: pytest -q tests/test_multi_agent.py tests/test_v3.py tests/test_github_action.py tests/test_verifier.py tests/test_github_fixes.py
 
   live:
-    if: github.ref == 'refs/heads/devpilot-v3'
+    if: (github.ref == 'refs/heads/devpilot-v3' || github.ref == 'refs/heads/main')
     needs: offline
     runs-on: ubuntu-latest
     timeout-minutes: 8

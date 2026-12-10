@@ -4,10 +4,9 @@ import time
 import httpx
 import pytest
 
-from devpilot_agent.discussion import PreviewRequest
 from devpilot_agent.llm import LLMError, LLMResponse, ToolCall, _post_with_retry
 from devpilot_agent.multi_agent import MultiAgentReview, verification_payload
-from devpilot_agent.models import ReviewComment
+from devpilot_agent.models import ReviewComment, ReviewResult
 from devpilot_agent.repo import InMemoryRepo
 from devpilot_agent.snippet import snippet_diff
 
@@ -33,15 +32,14 @@ class DisputingProvider:
         return LLMResponse(tool_calls=[ToolCall("call", name, payload)])
 
 
-def test_disputed_findings_survive_history_schema():
+def test_disputed_findings_survive_report_serialization():
     repo = InMemoryRepo(snippet_diff(CODE, "example.py"), {"example.py": CODE})
     result = MultiAgentReview(client_factory=DisputingProvider).review(repo)
     assert result.verification_status == "disputed"
     assert not result.comments and result.warnings
     assert any(d.reason == "disputed: Need caller context" for d in result.dropped)
     assert len(result.specialist_reports) == 3
-    saved = PreviewRequest(filename="example.py", code=CODE, review=result.model_dump())
-    restored = saved.review_result()
+    restored = ReviewResult.model_validate_json(result.model_dump_json())
     assert restored.dropped == result.dropped
     assert restored.specialist_reports == result.specialist_reports
     assert restored.verification_status == result.verification_status

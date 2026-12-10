@@ -107,9 +107,11 @@ def _api_client(token: str) -> httpx.Client:
 
 def _make_agent():
     provider = os.getenv("DEVPILOT_PROVIDER", "gemini")
-    if os.getenv("DEVPILOT_MODE", "single") == "multi":
+    # The GitHub product always runs the LangGraph pipeline. Mock single-agent
+    # execution is retained solely as a deterministic test adapter.
+    if provider != "mock" or os.getenv("DEVPILOT_MODE") == "multi":
         from .multi_agent import MultiAgentReview, KEYS
-        if os.getenv("DEVPILOT_REQUIRE_ALL_PROVIDERS", "false") == "true":
+        if os.getenv("DEVPILOT_REQUIRE_ALL_PROVIDERS", "true") == "true":
             missing = [key for key in KEYS.values() if not os.getenv(key)]
             if missing:
                 print("Missing repository secrets: " + ", ".join(missing), file=sys.stderr)
@@ -156,6 +158,11 @@ def _code_only(target):
 
 
 def _finish(result: ReviewResult, model: str) -> int:
+    report_path = os.getenv("DEVPILOT_REPORT_PATH")
+    if report_path:
+        path = Path(report_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(result.model_dump_json(indent=2), encoding="utf-8")
     summary_file = os.getenv("GITHUB_STEP_SUMMARY")
     if summary_file:
         with open(summary_file, "a") as f:

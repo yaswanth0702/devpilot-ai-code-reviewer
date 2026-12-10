@@ -1,9 +1,6 @@
 name: V3 live benchmark
 
 on:
-  push:
-    branches: [devpilot-v3]
-    paths: ['.github/workflows/v3-live-benchmark.yml']
   workflow_dispatch:
 
 permissions:

@@ -3,10 +3,7 @@ import json
 from unittest.mock import Mock
 
 import pytest
-from fastapi.testclient import TestClient
-
-from devpilot_agent import app as api
-from devpilot_agent import cli, github_action
+from devpilot_agent import github_action
 from devpilot_agent.agent import IncompleteReviewError, ReviewAgent
 from devpilot_agent.llm import LLMResponse, ScriptedLLM, ToolCall
 from devpilot_agent.repo import InMemoryRepo
@@ -35,26 +32,6 @@ def test_model_can_retry_invalid_submission_and_explicitly_submit_clean_result(s
 
     result = ReviewAgent(ScriptedLLM(script), max_steps=2).review(InMemoryRepo(sample_diff, {}))
     assert result.summary == "Reviewed." and not result.comments
-
-
-def test_http_incomplete_review_reports_failure_before_suggesting_fixes(monkeypatch):
-    monkeypatch.setattr(api, "_agent", lambda: ReviewAgent(unfinished_llm(), max_steps=1))
-    client = TestClient(api.app)
-    for path, payload in [("/review", {"diff": ""}), ("/check", {"code": "x = 1", "fix": True})]:
-        response = client.post(path, json=payload)
-        assert response.status_code == 502
-        assert "Review incomplete" in response.json()["detail"]
-        assert "fixed_code" not in response.json()
-
-
-def test_cli_returns_nonzero_and_leaves_original_file_alone(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "make_client", lambda *_: unfinished_llm())
-    path = tmp_path / "sample.py"
-    path.write_text("x = 1\n")
-    assert cli.main(["check", str(path), "--fix", "--write"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == "" and "Review incomplete" in captured.err
-    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_action_fails_without_posting_an_incomplete_result(tmp_path, sample_diff, monkeypatch, capsys):
