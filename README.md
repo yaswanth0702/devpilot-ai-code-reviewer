@@ -115,7 +115,7 @@ The actual labeled records are committed as six JSONL files in [datasets/](datas
 
 ## HUMAN APPROVAL INTERFACE
 
-Native GitHub Actions approval is supported after one-time setup of the `devpilot-fix-approval` environment with required reviewers and `DEVPILOT_NATIVE_APPROVAL=true`. A verified fix proposal pauses the PR workflow at **Review deployments**; inspect the patch, then approve or reject. The application independently checks actual human approval history before opening a separate fix PR. Missing approval fails closed. [Setup instructions](docs/github-approvals.md). Native UI configuration and live approval have not yet been verified.
+Native GitHub Actions approval is supported after one-time setup of the `devpilot-fix-approval` environment with required reviewers and `DEVPILOT_NATIVE_APPROVAL=true`. A verified fix proposal pauses the PR workflow at **Review deployments**; inspect the patch, then approve or reject. The application independently checks actual human approval history before opening a separate fix PR. Missing approval fails closed. [Setup instructions](docs/github-approvals.md). Native UI approval and automatic fix PR creation were verified on [PR #10](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/10), producing [fix PR #11](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/11). The fix PR remains unmerged.
 
 ## QUICK START
 
@@ -161,4 +161,4 @@ The previous browser and Java gateway implementation is preserved on [legacy-web
 
 ## LIVE PR BENCHMARK
 
-The [labeled live PR benchmark](docs/live-pr-benchmark/README.md) exercises three real pull requests with eight synthetic files (four clean, four defective). Each PR produces a `live-pr-metrics` artifact with precision, recall, F1, file accuracy, false positives, missed findings, tokens and provider diagnostics. Results are separate from the 10,000 scripted simulations; incomplete runs are explicitly marked. Full live scores are pending execution.
+The [labeled live PR benchmark](docs/live-pr-benchmark/README.md) exercises three real pull requests with eight synthetic files (four clean, four defective). Each PR produces a `live-pr-metrics` artifact with precision, recall, F1, file accuracy, false positives, missed findings, tokens and provider diagnostics. Results are separate from the 10,000 scripted simulations; incomplete runs are explicitly marked. All three live reviews completed: 7/8 files correct (87.5% location-based file accuracy), 4 true positives, 1 false positive, 0 missed defects, 80% precision, 100% recall, 88.89% F1, 100% matched-category accuracy, 25% clean-file false-positive rate, and 34,365 review tokens. These results are from eight synthetic Python files, not the 10,000-case offline corpus. [Per-PR results](docs/live-pr-benchmark/README.md).

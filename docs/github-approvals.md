@@ -8,7 +8,7 @@
 4. Settings → Secrets and variables → Actions → Variables → New repository variable: `DEVPILOT_NATIVE_APPROVAL` = `true`.
 5. Open a new same-repository PR. If a fix is generated, the workflow pauses at Human approval. Download the proposal artifact, inspect `preview.diff`, then click Review deployments, select the environment, and approve or reject. A rejection produces no fix PR. A clean review has no gate.
 
-The gated job checks GitHub's review history for exactly one explicit human approval for the named environment and validates repository write permission before applying the same-run digest. Missing history, wrong environment, bots and reruns fail closed. The job does not trust environment existence alone. No reviewed source is executed, and no merge is performed. The manual run-ID/digest procedure below remains available as an explicitly initiated alternative. Real environment configuration and live approval must be verified before claiming successful native UI testing.
+The gated job checks GitHub's review history for exactly one explicit human approval for the named environment and validates repository write permission before applying the same-run digest. Missing history, wrong environment, bots and reruns fail closed. The job does not trust environment existence alone. No reviewed source is executed, and no merge is performed. The manual run-ID/digest procedure below remains available as an explicitly initiated alternative. Native UI and live approval were verified on [PR #10](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/10), generating [fix PR #11](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/11).
 
 ## Manual approval fallback
 
@@ -22,4 +22,4 @@ A verified bug, security, error-handling or concurrency finding may produce a sc
 
 A stale, changed or unauthorized proposal is rejected. GitHub must permit Actions to create pull requests. The original PR branch remains unchanged. The integration-only approval workflow is restricted to PR #4's synthetic fixture; never merge that fixture into main.
 
-Actual fix artifact generation has been demonstrated. Approval/branch/PR creation logic passed simulated API tests. Real human-approved PR creation has not yet been demonstrated.
+Actual fix artifact generation has been demonstrated. Approval/branch/PR creation logic passed simulated API tests. Real human-approved PR creation was demonstrated on PR #10 with fix PR #11. Patch correctness and merge are separate.
