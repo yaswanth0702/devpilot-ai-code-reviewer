@@ -29,3 +29,5 @@ Recomputed from the recorded live benchmark [48484392503](https://github.com/yas
 ## APPROVAL LIFECYCLE SIMULATION
 
 Run `python -m evals.approval_lifecycle --out /tmp/approval/report.json` from `agent/`. CI shards the 10,000 cases by language. It uses the real review graph, scoped fix preparation and approval service with scripted provider responses, template repairs and a mock REST transport. No human actually approves any fixture, no model inference is measured, and no actual GitHub fix PR is created. Clean cases bypass approval. Rejection is modeled as no dispatch. Invalid actor, stale head and tampered preview must cause zero simulated writes; approved cases verify idempotent retry. Full CI execution is required before claiming results.
+
+Verified [CI run #62](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48493103871): 10,000/10,000 approval-lifecycle simulations passed, zero errors, 4,000 simulated fix PRs, zero real fix PRs. All six language shards and aggregate assertions passed. Real human-approved PR creation remains separate and is not demonstrated by this result.
