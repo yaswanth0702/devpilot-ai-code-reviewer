@@ -69,9 +69,13 @@ Evidence: [live benchmark run](https://github.com/yaswanth0702/devpilot-ai-code-
 | Code fix generation | Fix proposal artifact generated in live integration |
 | Human approval and fix PR creation | Approval checks and PR-creation logic tested with simulated GitHub REST |
 | Real human-approved fix PR | Not yet demonstrated end to end |
-| Full 10,000-case approval lifecycle | Not yet implemented or tested |
+| Full 10,000-case approval lifecycle | Scripted benchmark implemented; full CI results pending |
 
 Review evidence: [latest main CI](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48491910584) · [evaluation methodology](docs/evaluation.md) · [approval design](docs/github-approvals.md).
+
+### Full-corpus approval lifecycle simulation
+
+The new benchmark runs the actual LangGraph review, deterministic verification, scoped fix preparation, approval permission and digest checks, and mock GitHub PR creation. All provider responses, reviewer decisions and GitHub writes are simulated. The planned distribution is 4,000 approved, 1,500 rejected, 500 unauthorized, 500 stale, 500 tampered, and 3,000 clean/no approval cases. A rejected proposal is never dispatched; invalid approvals must cause zero writes. Approved cases also check idempotent retry. Full-scale results will be reported only after the six language CI jobs and aggregate assertion pass.
 
 ## ARCHITECTURE
 

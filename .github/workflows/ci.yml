@@ -42,3 +42,60 @@ jobs:
         with:
           name: simulated-graph-load
           path: /tmp/devpilot-load/report.json
+
+  approval-lifecycle:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, java, javascript, typescript, go, sql]
+    defaults:
+      run:
+        working-directory: agent
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Simulated end-to-end approval lifecycle
+        run: python -m evals.approval_lifecycle --language ${{ matrix.language }} --workers 8 --out /tmp/devpilot-approval/report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approval-lifecycle-${{ matrix.language }}
+          path: /tmp/devpilot-approval/report.json
+
+  approval-summary:
+    needs: approval-lifecycle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: approval-lifecycle-*
+          path: /tmp/approval-reports
+      - name: Verify all 10000 cases
+        run: |
+          python - <<'PY'
+          import json
+          from collections import Counter
+          from pathlib import Path
+          reports = [json.loads(p.read_text()) for p in Path('/tmp/approval-reports').glob('*/report.json')]
+          assert len(reports) == 6
+          rows = [row for report in reports for row in report['rows']]
+          assert len(rows) == len({row['id'] for row in rows}) == 10000
+          assert all(row['status'] == 'passed' for row in rows)
+          counts = Counter(row['scenario'] for row in rows)
+          assert counts == {'approved': 4000, 'rejected': 1500, 'unauthorized': 500, 'stale': 500, 'tampered': 500, 'clean': 3000}
+          assert sum(row['simulated_fix_pr'] for row in rows) == 4000
+          assert sum(report['real_fix_prs'] for report in reports) == 0
+          summary = {'attempted': len(rows), 'passed': len(rows), 'errors': 0, 'scenarios': dict(counts),
+                     'simulated_fix_prs': 4000, 'real_fix_prs': 0, 'mode': 'scripted simulation'}
+          print(json.dumps(summary, indent=2))
+          Path('/tmp/approval-summary.json').write_text(json.dumps(summary, indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approval-lifecycle-summary
+          path: /tmp/approval-summary.json

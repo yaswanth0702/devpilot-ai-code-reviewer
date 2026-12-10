@@ -62,10 +62,10 @@ def scoped_patch(original: str, updated: str, comments, radius: int = 3) -> bool
     return True
 
 
-def prepare(folder, repository, branch, head, pr, repo, llm, result):
+def prepare(folder, repository, branch, head, pr, repo, llm, result, *, fix_client_factory=None):
     """Only propose edits to source files with comments kept by the verifier."""
     from .multi_agent import RoutedClient
-    multi = isinstance(llm, RoutedClient)
+    multi = isinstance(llm, RoutedClient) or fix_client_factory is not None
     groups = {}
     for comment in result.comments:
         if editable(comment.path) and (not multi or comment.category.value in PATCH_CATEGORIES):
@@ -77,7 +77,7 @@ def prepare(folder, repository, branch, head, pr, repo, llm, result):
             continue
         # Routed clients hold a per-role deadline. Give each proposed file its own
         # bounded fix request rather than reusing the previous file's expired budget.
-        fix_client = RoutedClient("gemini") if multi else llm
+        fix_client = (fix_client_factory or RoutedClient)("gemini") if multi else llm
         updated, _, _ = fix_code(fix_client, source, path, result.model_copy(update={"comments": comments}))
         if updated == source or len(updated) > MAX_SNIPPET_CHARS or "\0" in updated:
             continue
