@@ -34,7 +34,7 @@ def main():
     print(f"Tokens: {result.input_tokens} input / {result.output_tokens} output")
     roles = {run.role for run in result.agent_runs}
     providers = {run.provider for run in result.agent_runs}
-    detected = any(c.path == "smoke.py" and c.line in (2, 4) and c.category.value == "bug"
+    detected = any(c.path == "smoke.py" and c.line in (2, 4) and c.category.value in {"bug", "error_handling"}
                    for c in result.comments)
     if (roles != {"orchestrator", "security", "bug", "performance", "verification"}
             or not {"gemini", "groq", "openrouter"}.issubset(providers)

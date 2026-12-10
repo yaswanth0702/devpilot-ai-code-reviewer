@@ -50,6 +50,10 @@ def format_summary(r: ReviewResult, model: str) -> str:
                   "| --- | --- | ---: | ---: |"]
         for run in r.agent_runs:
             lines.append(f"| {run.role} | {run.provider} | {run.seconds:.2f} | {run.tool_calls} |")
+        lines += ["", "**Provider attempts**"]
+        for run in r.agent_runs:
+            if run.attempts:
+                lines.append(f"- {run.role}: " + ", ".join(run.attempts))
     if r.warnings:
         lines += ["", "**Review warnings**", *("- " + warning for warning in r.warnings)]
     if r.dropped and r.agent_runs:
@@ -104,7 +108,12 @@ def _api_client(token: str) -> httpx.Client:
 def _make_agent():
     provider = os.getenv("DEVPILOT_PROVIDER", "gemini")
     if os.getenv("DEVPILOT_MODE", "single") == "multi":
-        from .multi_agent import MultiAgentReview
+        from .multi_agent import MultiAgentReview, KEYS
+        if os.getenv("DEVPILOT_REQUIRE_ALL_PROVIDERS", "false") == "true":
+            missing = [key for key in KEYS.values() if not os.getenv(key)]
+            if missing:
+                print("Missing repository secrets: " + ", ".join(missing), file=sys.stderr)
+                raise LLMError("Required provider keys missing")
         agent = MultiAgentReview(VerifierConfig(min_confidence=float(os.getenv("DEVPILOT_MIN_CONFIDENCE", "0.5"))))
         return agent, "multi", "gemini/groq/openrouter"
     llm = make_client(provider, os.getenv("DEVPILOT_MODEL") or None)

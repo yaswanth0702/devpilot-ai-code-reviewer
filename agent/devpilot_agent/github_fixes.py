@@ -51,7 +51,11 @@ def prepare(folder, repository, branch, head, pr, repo, llm, result):
         source = repo.read_file(path)
         if source is None or len(source) > MAX_SNIPPET_CHARS or "\0" in source:
             continue
-        updated, _, _ = fix_code(llm, source, path, result.model_copy(update={"comments": comments}))
+        # Routed clients hold a per-role deadline. Give each proposed file its own
+        # bounded fix request rather than reusing the previous file's expired budget.
+        from .multi_agent import RoutedClient
+        fix_client = RoutedClient("gemini") if isinstance(llm, RoutedClient) else llm
+        updated, _, _ = fix_code(fix_client, source, path, result.model_copy(update={"comments": comments}))
         if updated == source or len(updated) > MAX_SNIPPET_CHARS or "\0" in updated:
             continue
         files[path] = {"blob": blob_id(source), "code": updated}

@@ -1,14 +1,17 @@
 name: DevPilot review
 
+# Repository writers are trusted. Never execute source from the reviewed PR.
+# Fork PRs are skipped; a maintainer may move reviewed code to a trusted branch.
 on:
-  pull_request_target:
+  pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: ['**', '!devpilot/fix-**', '!devpilot/setup-review']
+    branches: [main]
   workflow_dispatch:
     inputs:
       operation:
-        description: Review the current default branch or approve an existing proposal
+        description: Review the default branch or approve an existing fix proposal
         type: choice
         options: [baseline, approve]
         required: true
@@ -16,7 +19,7 @@ on:
         description: Review run ID (approval only)
         type: string
       proposal_digest:
-        description: Proposal SHA-256 from the review (approval only)
+        description: Proposal SHA-256 (approval only)
         type: string
 
 permissions: {}
@@ -27,20 +30,28 @@ concurrency:
 
 jobs:
   review:
-    if: github.event_name != 'workflow_dispatch' || (github.event.inputs.operation == 'baseline' && github.ref_name == github.event.repository.default_branch)
+    if: >
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       !github.event.pull_request.draft &&
+       !startsWith(github.event.pull_request.head.ref, 'devpilot/fix-') &&
+       github.event.pull_request.head.ref != 'devpilot/setup-review' &&
+       github.event.pull_request.head.ref != 'devpilot-v3-integration-test') ||
+      github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.event.inputs.operation == 'baseline' &&
+       github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 12
     permissions:
       contents: write
       pull-requests: write
     steps:
-      # V3 beta PRs use the trusted base commit, never the PR head.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'devpilot-v3' && github.event.pull_request.base.sha || github.event.repository.default_branch }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
-      - name: V3 beta secret check
-        if: github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'devpilot-v3' && github.event.pull_request.head.repo.full_name == github.repository
+      - name: Check API keys
         shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -48,25 +59,19 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           if [[ -z "$GEMINI_API_KEY" || -z "$GROQ_API_KEY" || -z "$OPENROUTER_API_KEY" ]]; then
-            echo "::error::V3 beta review requires all three repository API secrets."
+            echo "::error::Set GEMINI_API_KEY, GROQ_API_KEY and OPENROUTER_API_KEY in Actions secrets."
             exit 1
           fi
-      - name: V3 beta multi-agent review
-        if: github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'devpilot-v3' && github.event.pull_request.head.repo.full_name == github.repository
+      - name: Multi-agent review
         uses: ./
+        env:
+          DEVPILOT_REQUIRE_ALL_PROVIDERS: 'true'
         with:
           provider: gemini
           review-mode: multi
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
-          propose-fixes: 'false'
-      - name: Existing default-branch reviewer
-        if: github.event_name != 'pull_request_target' || github.event.pull_request.base.ref != 'devpilot-v3'
-        uses: ./
-        with:
-          provider: ${{ secrets.GEMINI_API_KEY != '' && 'gemini' || 'mock' }}
-          gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           propose-fixes: 'true'
 
   approve:
@@ -78,7 +83,6 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      # Run only the trusted DevPilot implementation, never code from the PR or push.
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}

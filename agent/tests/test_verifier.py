@@ -45,3 +45,22 @@ def test_orders_by_severity_and_caps(sample_diff):
     kept, dropped = verify(items, diff, VerifierConfig(max_comments=2))
     assert [k.severity.value for k in kept] == ["critical", "major"]
     assert reasons(dropped).count("over_limit") == 2
+
+
+def test_semantic_duplicate_across_categories_keeps_strongest(sample_diff):
+    diff = parse_unified_diff(sample_diff)
+    first = c(category="bug", severity="minor", body="Empty input can cause division by zero.", conf=.9)
+    second = c(category="error_handling", severity="major", body="Empty list raises ZeroDivisionError.", conf=.95)
+    unrelated = c(category="security", body="User input allows SQL injection.", conf=.9)
+    kept, dropped = verify([first, second, unrelated], diff)
+    assert len(kept) == 2
+    assert second in kept and unrelated in kept
+    assert reasons(dropped) == ["semantic_duplicate"]
+
+
+def test_same_category_prefers_highest_confidence(sample_diff):
+    low = c(conf=.6)
+    high = c(conf=.99)
+    kept, dropped = verify([low, high], parse_unified_diff(sample_diff))
+    assert kept == [high]
+    assert dropped[0].comment == low
