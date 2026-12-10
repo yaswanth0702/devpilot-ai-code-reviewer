@@ -48,3 +48,9 @@ The example is review-only. For proposals and human-approved fix PRs use the rep
 The V3 standalone workflow runs Python-only regression tests and a bounded synthetic live smoke test. The integration-test branch has an intentionally defective fixture and must never be merged. Its dedicated workflow verifies real GitHub comments and can generate a proposal artifact, but does not apply or merge changes. The broader offline synthetic benchmark is not a live accuracy benchmark.
 
 The production configuration is staged on devpilot-v3 until reviewed and merged. The original application and existing main-branch deployment are preserved.
+
+## PATCH SAFETY AND BENCHMARK
+
+Multi-agent proposals exclude performance and maintainability-only findings and reject edits outside the immediate area of eligible findings. This is not a semantic proof. Always inspect the exact patch and run the application's own tests before approving. A real proposal was generated in PR #4's first improved run; its digest and Python syntax were valid, but its duplicate-search rewrite changed output multiplicity, so it was not approved. The new policy avoids automatic performance rewrites.
+
+The 12-case live benchmark uses one labeled defective and one labeled clean example from each of six languages. It runs sequentially with process-local request caps, records failed or incomplete reviews separately, and publishes the report artifact. The result is a small synthetic test, not a claim about 1,000 real LLM evaluations.
