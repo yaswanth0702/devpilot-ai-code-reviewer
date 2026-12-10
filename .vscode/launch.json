@@ -38,17 +38,48 @@
       "mainClass": "dev.devpilot.gateway.GatewayApplication",
       "cwd": "${workspaceFolder}/gateway",
       "env": {
-        "PORT": "8080",
+        "PORT": "8081",
         "SERVER_ADDRESS": "127.0.0.1",
         "AGENT_URL": "http://127.0.0.1:8000",
         "DATABASE_URL": "jdbc:h2:mem:devpilot;DB_CLOSE_DELAY=-1",
         "DATABASE_USER": "sa",
         "DATABASE_PASSWORD": "",
         "GITHUB_TOKEN": "",
-        "GITHUB_WEBHOOK_SECRET": "",
+        "GITHUB_WEBHOOK_SECRET": "devpilot-local-test-only",
         "GITHUB_API_URL": "http://127.0.0.1:1"
       },
       "console": "integratedTerminal"
+    },
+    {
+      "name": "DevPilot Python Backend (Live)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "cwd": "${workspaceFolder}/agent",
+      "python": "${workspaceFolder}/agent/.venv/bin/python",
+      "args": [
+        "devpilot_agent.app:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
+      ],
+      "envFile": "${workspaceFolder}/.env",
+      "env": {
+        "DEVPILOT_PROVIDER": "gemini",
+        "DEVPILOT_MODE": "multi",
+        "DEVPILOT_ENABLE_HISTORY": "false",
+        "DEVPILOT_HYBRID_RETRIEVAL": "false",
+        "DEVPILOT_OPENROUTER_DAILY_LIMIT": "40",
+        "DEVPILOT_VERIFICATION_BUDGET_SECONDS": "40",
+        "DEVPILOT_OPENROUTER_TIMEOUT_SECONDS": "20",
+        "GITHUB_TOKEN": "",
+        "GITHUB_WEBHOOK_SECRET": "",
+        "OPENAI_API_KEY": "",
+        "ANTHROPIC_API_KEY": ""
+      },
+      "console": "integratedTerminal",
+      "justMyCode": true
     }
   ],
   "compounds": [
@@ -56,6 +87,14 @@
       "name": "Run Entire DevPilot (Offline)",
       "configurations": [
         "DevPilot Python Backend (Offline)",
+        "DevPilot Java Backend (Offline)"
+      ],
+      "stopAll": true
+    },
+    {
+      "name": "Run Entire DevPilot (Live)",
+      "configurations": [
+        "DevPilot Python Backend (Live)",
         "DevPilot Java Backend (Offline)"
       ],
       "stopAll": true

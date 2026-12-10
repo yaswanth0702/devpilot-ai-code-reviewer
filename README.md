@@ -432,3 +432,5 @@ See [V3 local testing](docs/v3.md).
 ## LOCAL RUN AND DEBUG
 
 VS Code includes a compound launch named **Run Entire DevPilot (Offline)** for launching FastAPI and Spring Boot together without Docker. It uses the mock provider, temporary H2 database and no persisted browser history. See [local debugging setup](docs/local-debug.md) for prerequisites, commands and limitations.
+
+The V3 VS Code launcher also provides **Run Entire DevPilot (Live)** to reuse the private `.env` for the Gemini/Groq/OpenRouter multi-agent workflow. Both modes use port 8000 for FastAPI and port 8081 for the local H2-backed gateway. Persistent history and hybrid retrieval remain disabled for native debugging. The gateway uses a local-only test webhook value and a loopback GitHub endpoint, not production credentials.
