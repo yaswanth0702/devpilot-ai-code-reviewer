@@ -1,6 +1,6 @@
 # DEVPILOT AI | GITHUB MULTI-AGENT CODE REVIEW
 
-[![CI](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml)
+[![CI](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml/badge.svg?branch=devpilot-v3)](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml)
 
 DevPilot is an event-driven GitHub code review system built with Python, LangGraph and three LLM providers. It reviews changed code, retrieves evidence with tool calls, independently verifies findings, and posts actionable inline comments. A separate fix agent produces a patch for human approval. No web server, Java gateway, database, Docker container or cloud deployment is required.
 
@@ -38,6 +38,7 @@ Each specialist has bounded tool calls, BM25 search over available changed files
 
 | Evaluation | Recorded result |
 |---|---|
+| Cleaned agent CI | [Run 48485950582](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48485950582), 81 tests passed on Python 3.10 and 3.12; 1,000/1,000 mock cases executed without harness errors |
 | Live GitHub PR integration | [PR #4](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/4), all three seeded defect types detected |
 | Improved live review | [Run 48483706602](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483706602), 3 verified findings, 1 disputed candidate withheld, fix artifact generated |
 | Live synthetic smoke | [Run 48483651135](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483651135), all three providers exercised; 15.39 seconds, 7,229 tokens |
@@ -55,7 +56,7 @@ The latest live integration also generated a fix proposal while falling back bet
 3. Copy [the example workflow](examples/devpilot-review.yml) to `.github/workflows/devpilot-review.yml` and pin the action to a reviewed commit SHA.
 4. Open a same-repository pull request. Review comments and the Actions summary appear when the run completes.
 
-For this repository, [DevPilot review](.github/workflows/devpilot-review.yml) reviews same-repository PRs to main, direct main pushes and manually requested baseline reviews. Fork PRs and generated fix branches are excluded. See [installation and limits](docs/github-agent.md) and [patch approval](docs/github-approvals.md).
+The cleaned release is currently on `devpilot-v3`; the default `main` branch retains the deployed web application until its Railway source is moved or retired. For this repository after release, [DevPilot review](.github/workflows/devpilot-review.yml) reviews same-repository PRs to main, direct main pushes and manually requested baseline reviews. Fork PRs and generated fix branches are excluded. See [installation and limits](docs/github-agent.md) and [patch approval](docs/github-approvals.md).
 
 ## TESTING
 
