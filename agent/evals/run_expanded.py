@@ -30,6 +30,10 @@ def evaluate(case, mode, provider, model):
             agent = ReviewAgent(llm)
         diff = build_diff(case["path"], case["before"], case["after"])
         result = agent.review(InMemoryRepo(diff, {case["path"]: case["after"]}))
+        if result.verification_status == "unavailable":
+            return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
+                    "status": "error", "error_type": "VerificationUnavailable",
+                    "seconds": time.monotonic()-started}
         return {"id": case["id"], "language": case["language"], "clean": not case["expected"],
                 "status": "ok", **score_case(case, result.comments), "seconds": time.monotonic()-started,
                 "tokens": result.input_tokens+result.output_tokens,
