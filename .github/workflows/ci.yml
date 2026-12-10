@@ -27,8 +27,16 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
       - name: Offline benchmark (rule-based test adapter, not live AI)
-        run: python -m evals.run_expanded --provider mock --out /tmp/devpilot-expanded --workers 2
+        run: python -m evals.run_expanded --provider mock --scale --limit 10000 --out /tmp/devpilot-expanded --workers 4
       - uses: actions/upload-artifact@v4
         with:
           name: expanded-mock-${{ matrix.python-version }}
           path: /tmp/devpilot-expanded/report.json
+      - name: Simulated concurrent LangGraph reviews
+        if: matrix.python-version == '3.12'
+        run: python -m evals.scale_simulation --count 100 --workers 20 --out /tmp/devpilot-load/report.json
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: simulated-graph-load
+          path: /tmp/devpilot-load/report.json

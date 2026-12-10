@@ -34,6 +34,10 @@ flowchart TD
 
 Each specialist has bounded tool calls, BM25 search over available changed files and numbered source reads. Parallel execution uses LangGraph; provider requests have deadlines, classified failures and configured fallback. Candidate locations, confidence and known duplicate signatures are checked before independent verification. Unverified findings are retained as diagnostics rather than posted as verified issues. An empty review does not require a verifier model call.
 
+## PRODUCTION-ORIENTED EVALUATION
+
+The scalable synthetic corpus contains 10,000 labeled samples (7,000 defective, 3,000 clean) across six languages. It expands the same 22 underlying defect templates, not 10,000 independent real-world bugs. CI runs the full corpus offline and exercises 100 scripted LangGraph reviews in waves of 20, covering clean reviews, duplicate and invalid candidates, disputed findings, verification failures and isolation between concurrent reviews. These are harness and reliability tests, not live AI throughput or accuracy claims.
+
 ## VERIFIED RESULTS
 
 | Evaluation | Recorded result |
@@ -56,7 +60,7 @@ The latest live integration also generated a fix proposal while falling back bet
 3. Copy [the example workflow](examples/devpilot-review.yml) to `.github/workflows/devpilot-review.yml` and pin the action to a reviewed commit SHA.
 4. Open a same-repository pull request. Review comments and the Actions summary appear when the run completes.
 
-The cleaned release is currently on `devpilot-v3`; the default `main` branch retains the deployed web application until its Railway source is moved or retired. For this repository after release, [DevPilot review](.github/workflows/devpilot-review.yml) reviews same-repository PRs to main, direct main pushes and manually requested baseline reviews. Fork PRs and generated fix branches are excluded. See [installation and limits](docs/github-agent.md) and [patch approval](docs/github-approvals.md).
+For this repository, [DevPilot review](.github/workflows/devpilot-review.yml) reviews same-repository PRs to main, direct main pushes and manually requested baseline reviews. Fork PRs and generated fix branches are excluded. See [installation and limits](docs/github-agent.md) and [patch approval](docs/github-approvals.md).
 
 ## TESTING
 
@@ -64,7 +68,8 @@ The cleaned release is currently on `devpilot-v3`; the default `main` branch ret
 cd agent
 python -m pip install -e '.[dev]'
 pytest -q
-python -m evals.run_expanded --provider mock --out /tmp/devpilot-offline
+python -m evals.run_expanded --provider mock --scale --limit 10000 --out /tmp/devpilot-offline
+python -m evals.scale_simulation --count 100 --workers 20 --out /tmp/devpilot-load/report.json
 ```
 
 The offline provider is a deterministic test adapter, not an LLM. Live smoke and benchmark workflows are manually triggered to avoid exhausting free quotas. Live benchmark reports retain per-case expected findings, complete model review, disputed candidates, provider telemetry and errors. Production review reports are available as short-lived Actions artifacts.

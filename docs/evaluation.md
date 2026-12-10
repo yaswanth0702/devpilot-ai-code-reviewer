@@ -9,3 +9,7 @@ The recorded live stratified run [48484392503](https://github.com/yaswanth0702/d
 Run V3 live benchmark manually through GitHub Actions. It writes the expected labels, actual full structured review, specialist reports, filtered findings, suggested fixes, verification state, latency and token counters into a downloadable JSON artifact. Failures have classified diagnostics; no raw provider error bodies are stored. An unavailable verifier counts as an error. The existing expanded benchmark runner supports checkpoints, but account-wide quota tracking and cross-run resumption are not implemented.
 
 For stronger evidence, add independently collected multi-file defects and clean cases, audit labels, and increase live sample size in quota-aware batches.
+
+## SCALE VALIDATION
+
+The optional 10,000-case corpus retains the same six languages and 22 defect templates; it expands parameterized samples rather than adding independent defect families. CI runs it using the deterministic mock adapter. The scripted load harness runs the actual LangGraph graph with provider substitutes and 20 simultaneous review starts per wave, 100 reviews total. The scripted outcomes intentionally test duplicate filtering, invalid file paths, empty reviews, disputed findings, verifier failures and cross-review isolation. They do not measure LLM accuracy or provider throughput. Live evaluations remain quota-limited and separate.
