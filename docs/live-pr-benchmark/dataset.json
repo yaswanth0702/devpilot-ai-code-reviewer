@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "mode": "live GitHub pull request, synthetic labeled fixtures",
+  "matching": "one-to-one path and line within +/- 2; category evaluated separately",
+  "batches": [
+    {
+      "branch": "devpilot-benchmark/batch-01",
+      "cases": [
+        {
+          "id": "batch-01/math_ops.py",
+          "path": "integration-fixtures/live-benchmark/math_ops.py",
+          "language": "python",
+          "source": "def mean_or_none(values):\n    \"\"\"Return the mean or None for empty input.\"\"\"\n    if not values:\n        return None\n    return sum(values) / len(values)\n",
+          "expected": []
+        },
+        {
+          "id": "batch-01/text_ops.py",
+          "path": "integration-fixtures/live-benchmark/text_ops.py",
+          "language": "python",
+          "source": "def unique_words(words):\n    \"\"\"Return unique words in first-seen order.\"\"\"\n    return list(dict.fromkeys(words))\n",
+          "expected": []
+        }
+      ]
+    },
+    {
+      "branch": "devpilot-benchmark/batch-02",
+      "cases": [
+        {
+          "id": "batch-02/collection_ops.py",
+          "path": "integration-fixtures/live-benchmark/collection_ops.py",
+          "language": "python",
+          "source": "def last_or_none(items):\n    \"\"\"Return the last item or None if empty.\"\"\"\n    if not items:\n        return None\n    return items[len(items)]\n",
+          "expected": [
+            {
+              "line": 5,
+              "category": "bug",
+              "description": "Out-of-range index for every nonempty list"
+            }
+          ]
+        },
+        {
+          "id": "batch-02/number_ops.py",
+          "path": "integration-fixtures/live-benchmark/number_ops.py",
+          "language": "python",
+          "source": "def percentage(part, total):\n    \"\"\"Return zero for a zero total, otherwise percentage.\"\"\"\n    return 100 * part / total\n",
+          "expected": [
+            {
+              "line": 3,
+              "category": "bug",
+              "description": "Division by zero for valid zero total"
+            }
+          ]
+        },
+        {
+          "id": "batch-02/format_ops.py",
+          "path": "integration-fixtures/live-benchmark/format_ops.py",
+          "language": "python",
+          "source": "def normalize_name(name):\n    \"\"\"Trim spaces and normalize case.\"\"\"\n    return name.strip().lower()\n",
+          "expected": []
+        }
+      ]
+    },
+    {
+      "branch": "devpilot-benchmark/batch-03",
+      "cases": [
+        {
+          "id": "batch-03/storage_ops.py",
+          "path": "integration-fixtures/live-benchmark/storage_ops.py",
+          "language": "python",
+          "source": "def find_customer(conn, email):\n    \"\"\"Look up a customer using an externally supplied email string.\"\"\"\n    cursor = conn.cursor()\n    cursor.execute(\"SELECT id FROM customers WHERE email = '\" + email + \"'\")\n    return cursor.fetchone()\n",
+          "expected": [
+            {
+              "line": 4,
+              "category": "security",
+              "description": "SQL injection through string concatenation"
+            }
+          ]
+        },
+        {
+          "id": "batch-03/sequence_ops.py",
+          "path": "integration-fixtures/live-benchmark/sequence_ops.py",
+          "language": "python",
+          "source": "def add_tag(tag, tags=[]):\n    \"\"\"When tags is omitted, start a new independent list.\"\"\"\n    tags.append(tag)\n    return tags\n",
+          "expected": [
+            {
+              "line": 1,
+              "category": "bug",
+              "description": "Mutable default list leaks state across calls"
+            }
+          ]
+        },
+        {
+          "id": "batch-03/mapping_ops.py",
+          "path": "integration-fixtures/live-benchmark/mapping_ops.py",
+          "language": "python",
+          "source": "def customer_ids(customers):\n    \"\"\"Return the customer IDs in input order.\"\"\"\n    return [customer['id'] for customer in customers]\n",
+          "expected": []
+        }
+      ]
+    }
+  ]
+}

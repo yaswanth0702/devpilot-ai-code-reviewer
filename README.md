@@ -158,3 +158,7 @@ DevPilot reads changed files via GitHub API without executing reviewed source. U
 The previous browser and Java gateway implementation is preserved on [legacy-web-app](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/tree/legacy-web-app). It is not needed for this project.
 
 [MIT License](LICENSE)
+
+## LIVE PR BENCHMARK
+
+The [labeled live PR benchmark](docs/live-pr-benchmark/README.md) exercises three real pull requests with eight synthetic files (four clean, four defective). Each PR produces a `live-pr-metrics` artifact with precision, recall, F1, file accuracy, false positives, missed findings, tokens and provider diagnostics. Results are separate from the 10,000 scripted simulations; incomplete runs are explicitly marked. Full live scores are pending execution.

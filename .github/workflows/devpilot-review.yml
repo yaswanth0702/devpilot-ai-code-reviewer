@@ -129,3 +129,39 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           DEVPILOT_PROPOSAL_DIGEST: ${{ needs.review.outputs.proposal_digest }}
         run: python -m devpilot_agent.native_approval
+
+  live-benchmark-metrics:
+    name: Live benchmark metrics (ground truth vs AI)
+    needs: review
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'devpilot-benchmark/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: devpilot-review-report
+          path: /tmp/live-review-report
+      - name: Evaluate actual live findings
+        env:
+          BENCHMARK_BRANCH: ${{ github.event.pull_request.head.ref }}
+          BENCHMARK_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REVIEW_RESULT: ${{ needs.review.result }}
+        run: python agent/evals/live_pr_metrics.py --manifest docs/live-pr-benchmark/dataset.json --branch "$BENCHMARK_BRANCH" --report /tmp/live-review-report/report.json --review-result "$REVIEW_RESULT" --out /tmp/live-metrics/metrics.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: live-pr-metrics
+          path: /tmp/live-metrics/metrics.json
