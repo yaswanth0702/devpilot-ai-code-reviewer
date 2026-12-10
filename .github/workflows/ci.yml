@@ -25,6 +25,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
+      - name: Verify versioned dataset
+        run: python evals/export_dataset.py --check
       - run: pytest -q
       - name: Offline benchmark (rule-based test adapter, not live AI)
         run: python -m evals.run_expanded --provider mock --scale --limit 10000 --out /tmp/devpilot-expanded --workers 4

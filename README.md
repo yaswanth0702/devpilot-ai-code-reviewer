@@ -38,6 +38,8 @@ Each specialist has bounded tool calls, BM25 search over available changed files
 
 The scalable synthetic corpus contains 10,000 labeled samples (7,000 defective, 3,000 clean) across six languages. It expands the same 22 underlying defect templates, not 10,000 independent real-world bugs. CI runs the full corpus offline and exercises 100 scripted LangGraph reviews in waves of 20, covering clean reviews, duplicate and invalid candidates, disputed findings, verification failures and isolation between concurrent reviews. These are harness and reliability tests, not live AI throughput or accuracy claims.
 
+The actual labeled records are committed as six JSONL files in [datasets/](datasets/), with a dataset card and reproducible export script. CI verifies the saved snapshot against the generator.
+
 ## VERIFIED RESULTS
 
 | Evaluation | Recorded result |
@@ -82,7 +84,8 @@ The offline provider is a deterministic test adapter, not an LLM. Live smoke and
 action.yml               Reusable GitHub Action
 .github/workflows/       Review, CI, live evaluation, integration
 agent/devpilot_agent/    LangGraph graph, tools, provider adapters, verifier
-agent/evals/              Labeled corpus, scoring, benchmark runners
+datasets/                 Versioned 10,000-record JSONL corpus
+agent/evals/              Corpus generator, scoring, benchmark runners
 agent/tests/              Agent, provider, API and approval regression tests
 docs/                    Setup, evaluation, approval
 examples/                Consumer workflow
