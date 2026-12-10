@@ -19,3 +19,5 @@ Recorded CI [48486909807](https://github.com/yaswanth0702/devpilot-ai-code-revie
 ## PERSISTED DATASET
 
 The [datasets directory](../datasets/) contains six JSONL files totaling 10,000 records. The original generator remains authoritative; the exporter and CI check ensure the committed snapshot exactly matches it. No additional live AI evaluation was performed to export these records.
+
+Latest main-branch CI [48491910584](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48491910584) verified the persisted 10,000 records on both Python versions, passed 83 regression tests and completed all 10,000 mock cases per version without harness errors. The 100-review simulation with 20 workers completed with zero assertion failures, 1.270 s wall time and 0.675 s p95 latency. No new live LLM accuracy or human approval results are implied.

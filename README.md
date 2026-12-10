@@ -4,6 +4,70 @@
 
 DevPilot is an event-driven GitHub code review system built with Python, LangGraph and three LLM providers. It reviews changed code, retrieves evidence with tool calls, independently verifies findings, and posts actionable inline comments. A separate fix agent produces a patch for human approval. No web server, Java gateway, database, Docker container or cloud deployment is required.
 
+## BENCHMARK RESULTS
+
+**Latest verified main-branch CI: December 10, 2026** | [GitHub Actions run #48491910584](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48491910584)
+
+### Offline evaluation and concurrency
+
+| Metric | Result |
+|---|---:|
+| Persisted dataset records verified against generator | 10,000 / 10,000 |
+| Offline evaluation completed (per Python version) | 10,000 / 10,000 |
+| Offline harness errors | 0 |
+| Regression tests passed (per Python version) | 83 / 83 |
+| Scripted multi-agent graph reviews completed | 100 / 100 |
+| Concurrent review workers | 20 |
+| Graph simulation assertion failures | 0 |
+| Graph simulation wall time (100 reviews) | 1.270 s |
+| Graph simulation p95 latency | 0.675 s |
+
+Both Python 3.10 and 3.12 CI jobs passed. The graph simulation ran on Python 3.12. Offline completion measures harness execution, not defect-detection accuracy. Scripted provider substitutes do not measure real LLM throughput.
+
+### Dataset coverage
+
+| Language | Defective | Labeled clean | Total |
+|---|---:|---:|---:|
+| Python | 1,750 | 750 | 2,500 |
+| Java | 1,750 | 750 | 2,500 |
+| JavaScript | 1,050 | 450 | 1,500 |
+| TypeScript | 1,050 | 450 | 1,500 |
+| Go | 700 | 300 | 1,000 |
+| SQL | 700 | 300 | 1,000 |
+| **Total** | **7,000** | **3,000** | **10,000** |
+
+[Browse the actual JSONL dataset](datasets/) · [Evaluation reports and CI artifacts](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48491910584)
+
+### Live LLM evaluation
+
+| Metric | Recorded result |
+|---|---:|
+| Live benchmark attempts | 12 |
+| Completed | 8 |
+| Errors | 4 |
+| Location precision (completed cases only) | 83.3% |
+| Location recall (completed cases only) | 100% |
+| Location F1 (completed cases only) | 90.9% |
+| Live smoke latency | 15.39 s |
+| Live smoke tokens | 7,229 |
+
+The location-based scores use a ±2-line tolerance and exclude four incomplete reviews. Provider HTTP 429/503/400 responses have occurred. The small synthetic sample does not establish production accuracy or availability.
+
+Evidence: [live benchmark run](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48484392503) · [live smoke run](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483651135).
+
+### GitHub integration and approval coverage
+
+| Stage | Recorded status |
+|---|---|
+| Live PR integration | [PR #4](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/4): three seeded defect types detected |
+| Independent review verification | [Run #48483706602](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483706602): 3 verified findings; 1 disputed candidate withheld |
+| Code fix generation | Fix proposal artifact generated in live integration |
+| Human approval and fix PR creation | Approval checks and PR-creation logic tested with simulated GitHub REST |
+| Real human-approved fix PR | Not yet demonstrated end to end |
+| Full 10,000-case approval lifecycle | Not yet implemented or tested |
+
+Review evidence: [latest main CI](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48491910584) · [evaluation methodology](docs/evaluation.md) · [approval design](docs/github-approvals.md).
+
 ## ARCHITECTURE
 
 ```mermaid
@@ -39,23 +103,6 @@ Each specialist has bounded tool calls, BM25 search over available changed files
 The scalable synthetic corpus contains 10,000 labeled samples (7,000 defective, 3,000 clean) across six languages. It expands the same 22 underlying defect templates, not 10,000 independent real-world bugs. CI runs the full corpus offline and exercises 100 scripted LangGraph reviews in waves of 20, covering clean reviews, duplicate and invalid candidates, disputed findings, verification failures and isolation between concurrent reviews. These are harness and reliability tests, not live AI throughput or accuracy claims.
 
 The actual labeled records are committed as six JSONL files in [datasets/](datasets/), with a dataset card and reproducible export script. CI verifies the saved snapshot against the generator.
-
-## VERIFIED RESULTS
-
-| Evaluation | Recorded result |
-|---|---|
-| Regression CI | [Run 48486909807](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48486909807), 83 tests passed on Python 3.10 and 3.12 |
-| Scale benchmark | 10,000/10,000 mock evaluation cases completed without harness errors on both Python versions |
-| Concurrent graph simulation | 100/100 scripted LangGraph reviews completed; 20 concurrent workers; zero assertion failures; simulated p95 0.569 s (not live-model latency) |
-| Live GitHub PR integration | [PR #4](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/4), all three seeded defect types detected |
-| Improved live review | [Run 48483706602](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483706602), 3 verified findings, 1 disputed candidate withheld, fix artifact generated |
-| Live synthetic smoke | [Run 48483651135](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483651135), all three providers exercised; 15.39 seconds, 7,229 tokens |
-| Live stratified benchmark | [Run 48484392503](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48484392503), 12 attempted, 8 completed, 4 errors |
-| Completed-case location metrics | Precision 83.3%, recall 100%, F1 90.9%; excludes four incomplete reviews |
-| Offline corpus | 1,000 generated samples across six languages, 700 defective / 300 clean, 22 templates; executed with rule-based mock, not 1,000 live LLM calls |
-| Human-approved fixes | Exact patch validation and PR-creation logic exercised with simulated GitHub REST; real human approval not yet demonstrated |
-
-The latest live integration also generated a fix proposal while falling back between providers. A subsequent smoke run encountered HTTP 429/503/400 responses and did not meet its strict all-provider coverage check. These are small synthetic evaluations, not general production accuracy or availability guarantees. See [evaluation notes](docs/evaluation.md).
 
 ## QUICK START
 
