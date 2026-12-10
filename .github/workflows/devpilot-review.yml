@@ -44,6 +44,8 @@ jobs:
        github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    outputs:
+      proposal_digest: ${{ steps.review.outputs.proposal-digest }}
     permissions:
       contents: write
       pull-requests: write
@@ -64,9 +66,11 @@ jobs:
             exit 1
           fi
       - name: Multi-agent review
+        id: review
         uses: ./
         env:
           DEVPILOT_REQUIRE_ALL_PROVIDERS: 'true'
+          DEVPILOT_NATIVE_APPROVAL: ${{ vars.DEVPILOT_NATIVE_APPROVAL }}
         with:
           provider: gemini
           review-mode: multi
@@ -89,3 +93,39 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
       - uses: ./
+
+  human-approval:
+    name: Human approval (inspect patch before approving)
+    needs: review
+    if: >-
+      github.event_name == 'pull_request' &&
+      vars.DEVPILOT_NATIVE_APPROVAL == 'true' &&
+      needs.review.outputs.proposal_digest != '' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: devpilot-fix-approval
+      url: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet ./agent
+      - uses: actions/download-artifact@v4
+        with:
+          name: devpilot-proposal
+          path: ${{ runner.temp }}/devpilot-approved
+      - name: Verify actual approval and open separate fix PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEVPILOT_PROPOSAL_DIGEST: ${{ needs.review.outputs.proposal_digest }}
+        run: python -m devpilot_agent.native_approval

@@ -114,9 +114,15 @@ def approval_note(event_pr, head, branch, target, agent, result):
         return "\n\nNo automatic edit was proposed for these findings."
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         out.write("has_proposal=true\n")
+        out.write(f"proposal_digest={digest}\n")
     run = os.environ["GITHUB_RUN_ID"]
     url = f'{os.getenv("GITHUB_SERVER_URL", "https://github.com")}/{repository}/actions/runs/{run}'
     workflow_name = os.getenv("DEVPILOT_APPROVAL_WORKFLOW_NAME", "DevPilot review")
+    if os.getenv("DEVPILOT_NATIVE_APPROVAL") == "true" and event_pr:
+        return (f"\n\n**Human approval required** · Open [review run {run}]({url}), download "
+                "`devpilot-proposal` and inspect `preview.diff`. Then use **Review deployments** to "
+                f"approve or reject the `devpilot-fix-approval` environment. Proposal SHA-256: `{digest}`. "
+                "Approval opens a separate fix PR, never merges it.")
     return (f"\n\n**Approve a fix** · Open [review run {run}]({url}), download "
             "`devpilot-proposal`, and inspect `preview.diff`. To apply those exact edits, choose "
             f"**Actions → {workflow_name} → Run workflow** on the default branch, select `approve`, "
@@ -152,6 +158,22 @@ class Approver:
                 or review["event"] not in {"pull_request_target", "pull_request", "push", "workflow_dispatch"}
                 or review["status"] != "completed" or review["conclusion"] not in {"success", "failure"}):
             raise ApprovalError("Select a completed review from this repository's DevPilot workflow")
+
+    def native_reviewer(self, run_id, environment):
+        """Fail closed if GitHub has no recorded human approval for this run."""
+        if not re.fullmatch(r"[1-9][0-9]{0,18}", run_id):
+            raise ApprovalError("Invalid review run ID")
+        reviews = self.get("/actions/runs/" + run_id + "/approvals")
+        relevant = [review for review in reviews if any(e.get("name") == environment
+                    for e in review.get("environments", []))]
+        if len(relevant) != 1 or relevant[0].get("state") != "approved":
+            raise ApprovalError("Exactly one explicit environment approval is required")
+        user = relevant[0].get("user", {})
+        name = user.get("login")
+        if not name or user.get("type") != "User":
+            raise ApprovalError("A human reviewer must approve the proposal")
+        self.verify_actor(name)
+        return name
 
     def verify_actor(self, name):
         permission = self.get("/collaborators/" + quote(name, safe="") + "/permission")["permission"]

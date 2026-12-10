@@ -1,5 +1,17 @@
 # HUMAN-APPROVED FIXES
 
+## Native GitHub approval interface (one-time setup)
+
+1. Repository Settings → Environments → New environment. Name it `devpilot-fix-approval`.
+2. Enable Required reviewers and select a trusted repository writer. Disable administrator bypass. If you are the only reviewer, leave Prevent self-review unchecked; for separation of duties, enable it and appoint another reviewer.
+3. Save the protection rules. Allow PR workflow refs to use this environment. Do not restrict it to main only, because PR workflows use merge refs.
+4. Settings → Secrets and variables → Actions → Variables → New repository variable: `DEVPILOT_NATIVE_APPROVAL` = `true`.
+5. Open a new same-repository PR. If a fix is generated, the workflow pauses at Human approval. Download the proposal artifact, inspect `preview.diff`, then click Review deployments, select the environment, and approve or reject. A rejection produces no fix PR. A clean review has no gate.
+
+The gated job checks GitHub's review history for exactly one explicit human approval for the named environment and validates repository write permission before applying the same-run digest. Missing history, wrong environment, bots and reruns fail closed. The job does not trust environment existence alone. No reviewed source is executed, and no merge is performed. The manual run-ID/digest procedure below remains available as an explicitly initiated alternative. Real environment configuration and live approval must be verified before claiming successful native UI testing.
+
+## Manual approval fallback
+
 A verified bug, security, error-handling or concurrency finding may produce a scoped fix. Performance and maintainability-only refactors remain comments. Python patches pass syntax checks and multi-agent edits must remain near eligible findings. None of these checks establishes semantic correctness.
 
 1. Open the review run and download the `devpilot-proposal` artifact.

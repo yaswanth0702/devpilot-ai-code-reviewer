@@ -113,6 +113,10 @@ The scalable synthetic corpus contains 10,000 labeled samples (7,000 defective, 
 
 The actual labeled records are committed as six JSONL files in [datasets/](datasets/), with a dataset card and reproducible export script. CI verifies the saved snapshot against the generator.
 
+## HUMAN APPROVAL INTERFACE
+
+Native GitHub Actions approval is supported after one-time setup of the `devpilot-fix-approval` environment with required reviewers and `DEVPILOT_NATIVE_APPROVAL=true`. A verified fix proposal pauses the PR workflow at **Review deployments**; inspect the patch, then approve or reject. The application independently checks actual human approval history before opening a separate fix PR. Missing approval fails closed. [Setup instructions](docs/github-approvals.md). Native UI configuration and live approval have not yet been verified.
+
 ## QUICK START
 
 1. In your GitHub repository, open **Settings → Secrets and variables → Actions**.

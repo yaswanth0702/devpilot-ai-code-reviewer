@@ -49,6 +49,11 @@ inputs:
     description: Fail the check when a critical issue is found
     default: "false"
 
+outputs:
+  proposal-digest:
+    description: SHA-256 of the exact proposed patch manifest
+    value: ${{ steps.review.outputs.proposal_digest }}
+
 runs:
   using: composite
   steps:
