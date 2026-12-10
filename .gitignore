@@ -6,7 +6,10 @@ __pycache__/
 .venv/
 gateway/target/
 .idea/
-.vscode/
+.vscode/*
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/devpilot-offline.env
 *.iml
 .DS_Store
 

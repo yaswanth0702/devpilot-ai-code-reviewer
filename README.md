@@ -428,3 +428,7 @@ V3 adds bounded per-agent retry budgets, provider/model diagnostics, compact lin
 A rejected or unverifiable candidate is explicitly listed in REVIEW DIAGNOSTICS rather than disappearing. Only verified findings feed code fixes or GitHub comments. Saved conversations retain filtered findings, verification state and per-specialist reports. Older saved records cannot recover previously omitted data. Live latency and accuracy improvements require local evaluation; no new accuracy result is claimed.
 
 See [V3 local testing](docs/v3.md).
+
+## LOCAL RUN AND DEBUG
+
+VS Code includes a compound launch named **Run Entire DevPilot (Offline)** for launching FastAPI and Spring Boot together without Docker. It uses the mock provider, temporary H2 database and no persisted browser history. See [local debugging setup](docs/local-debug.md) for prerequisites, commands and limitations.
