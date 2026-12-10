@@ -13,7 +13,7 @@ jobs:
       pull-requests: write
     steps:
       # Pinned to the cleaned GitHub-agent commit with passing CI.
-      - uses: yaswanth0702/devpilot-ai-code-reviewer@d570a7984c87635e3b974f69a5d95854fd38488b
+      - uses: yaswanth0702/devpilot-ai-code-reviewer@805b25349606506dee206c7d3c17dd3f95007309
         with:
           gemini-api-key: ${{ secrets.GEMINI_API_KEY }}
           groq-api-key: ${{ secrets.GROQ_API_KEY }}

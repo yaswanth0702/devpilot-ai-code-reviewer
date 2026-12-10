@@ -13,3 +13,5 @@ For stronger evidence, add independently collected multi-file defects and clean 
 ## SCALE VALIDATION
 
 The optional 10,000-case corpus retains the same six languages and 22 defect templates; it expands parameterized samples rather than adding independent defect families. CI runs it using the deterministic mock adapter. The scripted load harness runs the actual LangGraph graph with provider substitutes and 20 simultaneous review starts per wave, 100 reviews total. The scripted outcomes intentionally test duplicate filtering, invalid file paths, empty reviews, disputed findings, verifier failures and cross-review isolation. They do not measure LLM accuracy or provider throughput. Live evaluations remain quota-limited and separate.
+
+Recorded CI [48486909807](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48486909807): 83 tests passed on Python 3.10 and 3.12; all 10,000 mock cases completed on both; 100 scripted graph reviews completed with 20 concurrent workers. The simulation's p95 was 0.569 seconds and wall time 1.108 seconds on that runner; these do not represent live LLM throughput.

@@ -1,6 +1,6 @@
 # DEVPILOT AI | GITHUB MULTI-AGENT CODE REVIEW
 
-[![CI](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml/badge.svg?branch=devpilot-v3)](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml)
+[![CI](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/workflows/ci.yml)
 
 DevPilot is an event-driven GitHub code review system built with Python, LangGraph and three LLM providers. It reviews changed code, retrieves evidence with tool calls, independently verifies findings, and posts actionable inline comments. A separate fix agent produces a patch for human approval. No web server, Java gateway, database, Docker container or cloud deployment is required.
 
@@ -42,7 +42,9 @@ The scalable synthetic corpus contains 10,000 labeled samples (7,000 defective, 
 
 | Evaluation | Recorded result |
 |---|---|
-| Cleaned agent CI | [Run 48485950582](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48485950582), 81 tests passed on Python 3.10 and 3.12; 1,000/1,000 mock cases executed without harness errors |
+| Regression CI | [Run 48486909807](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48486909807), 83 tests passed on Python 3.10 and 3.12 |
+| Scale benchmark | 10,000/10,000 mock evaluation cases completed without harness errors on both Python versions |
+| Concurrent graph simulation | 100/100 scripted LangGraph reviews completed; 20 concurrent workers; zero assertion failures; simulated p95 0.569 s (not live-model latency) |
 | Live GitHub PR integration | [PR #4](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/pull/4), all three seeded defect types detected |
 | Improved live review | [Run 48483706602](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483706602), 3 verified findings, 1 disputed candidate withheld, fix artifact generated |
 | Live synthetic smoke | [Run 48483651135](https://github.com/yaswanth0702/devpilot-ai-code-reviewer/actions/runs/48483651135), all three providers exercised; 15.39 seconds, 7,229 tokens |
