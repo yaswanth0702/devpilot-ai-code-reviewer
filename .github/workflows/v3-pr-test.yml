@@ -5,11 +5,27 @@ on:
     branches: [devpilot-v3]
     types: [opened, synchronize, reopened, ready_for_review]
 
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Apply explicitly reviewed synthetic fixture proposal
+        type: choice
+        options: [approve]
+        required: true
+      review_run:
+        description: Review run ID
+        required: true
+        type: string
+      proposal_digest:
+        description: Exact inspected proposal SHA-256
+        required: true
+        type: string
+
 permissions: {}
 
 jobs:
   mock-review:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'devpilot-v3-integration-test' && !github.event.pull_request.draft
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'devpilot-v3-integration-test' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -18,14 +34,14 @@ jobs:
     steps:
       # Never check out or execute the test PR's code. Pin the reviewed action.
       - name: Mock GitHub comment integration (no AI API)
-        uses: yaswanth0702/devpilot-ai-code-reviewer@447db61189527dc6d32713e38c353d62a62fa126
+        uses: yaswanth0702/devpilot-ai-code-reviewer@f06542604392b07c05f9f73183172d1183e7b0e7
         with:
           provider: mock
           review-mode: single
           propose-fixes: 'false'
 
   live-review:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'devpilot-v3-integration-test' && !github.event.pull_request.draft
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'devpilot-v3-integration-test' && !github.event.pull_request.draft
     needs: mock-review
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -45,7 +61,9 @@ jobs:
             exit 1
           fi
       - name: Live LangGraph review and fix proposal
-        uses: yaswanth0702/devpilot-ai-code-reviewer@447db61189527dc6d32713e38c353d62a62fa126
+        env:
+          DEVPILOT_APPROVAL_WORKFLOW_NAME: V3 pull request integration
+        uses: yaswanth0702/devpilot-ai-code-reviewer@f06542604392b07c05f9f73183172d1183e7b0e7
         with:
           provider: gemini
           review-mode: multi
@@ -53,3 +71,20 @@ jobs:
           groq-api-key: ${{ secrets.GROQ_API_KEY }}
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
           propose-fixes: 'true'
+
+  approve-test:
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.operation == 'approve' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Apply approved synthetic fixture only
+        uses: yaswanth0702/devpilot-ai-code-reviewer@f06542604392b07c05f9f73183172d1183e7b0e7
+        env:
+          DEVPILOT_APPROVAL_TEST_ONLY: 'true'
+        with:
+          provider: mock
+          review-mode: single
